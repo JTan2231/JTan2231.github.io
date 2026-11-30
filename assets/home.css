@@ -124,7 +124,7 @@ a:focus, button:focus { outline: none; }
 .project-close { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--muted); font: 13px/1.5 Arial, Helvetica, sans-serif; cursor: pointer; }
 .project-close:hover { color: var(--phosphor); }
 .project-close:focus-visible { text-decoration: underline; text-underline-offset: 5px; }
-.project-description { margin: 0; font-size: 16px; line-height: 1.7; }
+.project-description { margin: 0; font-size: 16px; line-height: 1.7; white-space: pre-line; }
 /* Reserve each word's final space while its letters are revealed. */
 .typing-word { display: inline-block; text-decoration: inherit; }
 .screen-surface:not(.is-rendered) .screen-content { text-shadow: 0 0 1.8px var(--glow), 1.25px 0 1px var(--echo); }
