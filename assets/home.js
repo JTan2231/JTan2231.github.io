@@ -24,7 +24,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
   const effects = { curvature: .15, rolling: .85, period: 4.6, wear: .75, letterGrit: .65 };
   const socialFrameInterval = 1000 / 24;
   const projects = new Map();
-  const words = new WeakMap();
+  const typingByElement = new WeakMap();
   const visitedViews = new WeakSet();
   const source = document.createElement('canvas');
   const textContext = source.getContext('2d');
@@ -32,7 +32,12 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     const image = document.createElement('canvas');
     return { root, image, context: image.getContext('2d'), bounds: null, dirty: true };
   });
-  const branchElements = main.querySelectorAll('.project-branch-stem, .project-branch-arm');
+  const branchElements = main.querySelectorAll('.project-branch');
+  for (const element of branchElements) {
+    const vertical = element.classList.contains('project-branch-stem');
+    const length = vertical ? 5 : 3;
+    typingByElement.set(element, { element, vertical, length, visible: length });
+  }
   const patch = document.createElement('canvas');
   const patchContext = patch.getContext('2d');
   const maxRenderPixels = 1920 * 1080;
@@ -61,7 +66,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
   let inView = false;
   let base = 1;
   let typing = null;
-  let typingWords = [];
+  let typingSteps = [];
   let videoFade = { from: 0, to: 0, started: 0 };
   let videoPauseTimer = 0;
   let videoFrameId = 0;
@@ -135,29 +140,33 @@ import { createPhysicsScene } from './home-physics.js?v=4';
 
   video.addEventListener('error', () => fadeVideo(false));
 
-  function revealWord(word, count) {
-    if (word.visible === count) return;
-    word.visible = count;
-    textLayers[word.detail ? 1 : 0].dirty = true;
+  function revealStep(step, count) {
+    if (step.visible === count) return;
+    step.visible = count;
+    textLayers[step.detail ? 1 : 0].dirty = true;
     sceneDirty = true;
-    if (!count) {
-      word.element.style.clipPath = 'inset(0 100% 0 0)';
-    } else if (count === word.characters.length) {
-      word.element.style.clipPath = '';
+    const { element, length, characters, vertical } = step;
+    if (count === length) {
+      element.style.clipPath = '';
+    } else if (!characters) {
+      const remaining = 100 * (1 - count / length);
+      element.style.clipPath = vertical ? `inset(0 0 ${remaining}% 0)` : `inset(0 ${remaining}% 0 0)`;
+    } else if (!count) {
+      element.style.clipPath = 'inset(0 100% 0 0)';
     } else {
       const range = document.createRange();
-      range.setStart(word.element.firstChild, 0);
-      range.setEnd(word.element.firstChild, word.characters.slice(0, count).join('').length);
-      const width = word.element.getBoundingClientRect().width;
+      range.setStart(element.firstChild, 0);
+      range.setEnd(element.firstChild, characters.slice(0, count).join('').length);
+      const width = element.getBoundingClientRect().width;
       const remaining = width ? 100 * (1 - range.getBoundingClientRect().width / width) : 0;
-      word.element.style.clipPath = `inset(-4px ${remaining}% -6px -4px)`;
+      element.style.clipPath = `inset(-4px ${remaining}% -6px -4px)`;
     }
   }
 
   function finishTyping() {
     typing = null;
-    typingWords.forEach(word => revealWord(word, word.characters.length));
-    typingWords = [];
+    typingSteps.forEach(step => revealStep(step, step.length));
+    typingSteps = [];
   }
 
   function startTyping(root, view = root) {
@@ -180,7 +189,8 @@ import { createPhysicsScene } from './home-physics.js?v=4';
         element.className = 'typing-word';
         element.textContent = part;
         const characters = Array.from(part);
-        words.set(element, { element, characters, visible: characters.length, detail: root === panel });
+        const length = characters.length;
+        typingByElement.set(element, { element, characters, length, visible: length, detail: root === panel });
         fragment.append(element);
       }
       node.replaceWith(fragment);
@@ -188,12 +198,14 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     if (visitedViews.has(view)) return;
     visitedViews.add(view);
     if (reducedMotion.matches) return;
-    typingWords = [...root.querySelectorAll('.typing-word')].map(element => words.get(element));
+    // Branch strokes follow the text around them in DOM order.
+    typingSteps = [...root.querySelectorAll('.typing-word, .project-branch')]
+      .map(element => typingByElement.get(element));
     let length = 0;
-    for (const word of typingWords) {
-      word.start = length;
-      length += word.characters.length + 1;
-      revealWord(word, 0);
+    for (const step of typingSteps) {
+      step.start = length;
+      length += step.length + (step.characters ? 1 : 0);
+      revealStep(step, 0);
     }
     typing = { started: performance.now(), length, previous: -1 };
     requestRender();
@@ -203,8 +215,8 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     if (!typing) return;
     const count = Math.floor((now - typing.started) / 20);
     if (count !== typing.previous) {
-      typingWords.forEach(word => revealWord(word,
-        Math.max(0, Math.min(word.characters.length, count - word.start))));
+      typingSteps.forEach(step => revealStep(step,
+        Math.max(0, Math.min(step.length, count - step.start))));
       typing.previous = count;
     }
     if (count >= typing.length) finishTyping();
@@ -526,9 +538,11 @@ import { createPhysicsScene } from './home-physics.js?v=4';
       ctx.setTransform(source.width / screenWidth, 0, 0, source.height / screenHeight,
         -layer.bounds.x, -layer.bounds.y);
       if (index === 0) {
-        for (const { x, top, width, height, color } of branchLines) {
+        for (const { x, top, width, height, color, step } of branchLines) {
+          const progress = step.visible / step.length;
+          if (!progress) continue;
           ctx.fillStyle = color;
-          ctx.fillRect(x, top, width, height);
+          ctx.fillRect(x, top, step.vertical ? width : width * progress, step.vertical ? height * progress : height);
         }
       }
       ctx.textBaseline = 'alphabetic';
@@ -662,7 +676,8 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     branchLines = [...branchElements].map(element => {
       const rect = element.getBoundingClientRect();
       return { x: rect.left - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top,
-        width: rect.width, height: rect.height, color: getComputedStyle(element).backgroundColor };
+        width: rect.width, height: rect.height, color: getComputedStyle(element).backgroundColor,
+        step: typingByElement.get(element) };
     });
     const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
@@ -672,7 +687,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
       const element = node.parentElement;
       if (element.closest('[hidden]')) continue;
       const style = getComputedStyle(element);
-      const word = words.get(element);
+      const word = typingByElement.get(element);
       const decoration = word ? getComputedStyle(element.parentElement) : style;
       const size = parseFloat(style.fontSize);
       textContext.font = style.font;

@@ -87,18 +87,20 @@ main {
 h1 { margin: 0 0 10px; font-size: 24px; font-weight: 500; letter-spacing: -.02em; }
 .blurb { margin: 0 0 34px; color: var(--intro); font-size: 15px; line-height: 1.5; }
 .projects { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.subprojects { --branch-center: 21px; margin: 0; padding: 0; list-style: none; }
+.project-family { --project-padding: 8px; }
+.project-family .project-trigger { min-height: 40px; padding-block: var(--project-padding); }
+.subprojects { --branch-center: calc(var(--project-padding) + 11px); margin: 0; padding: 0; list-style: none; }
 .subprojects > li { position: relative; }
 .subprojects .project-trigger { padding-left: 24px; }
-.project-branch-stem, .project-branch-arm {
+.project-branch {
   position: absolute;
   left: 6px;
   background: var(--muted);
 }
-.project-branch-stem { top: 0; bottom: 0; width: 1px; }
-.subprojects > :last-child .project-branch-stem { bottom: auto; height: var(--branch-center); }
+.project-branch-stem { top: 0; width: 1px; height: var(--branch-center); }
+.project-branch-continuation { top: var(--branch-center); bottom: 0; height: auto; }
 .project-branch-arm { top: var(--branch-center); width: 12px; height: 1px; }
-.is-rendered :is(.project-branch-stem, .project-branch-arm) { visibility: hidden; }
+.is-rendered .project-branch { visibility: hidden; }
 .project-trigger {
   width: 100%;
   min-height: 44px;
