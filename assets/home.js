@@ -32,6 +32,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     const image = document.createElement('canvas');
     return { root, image, context: image.getContext('2d'), bounds: null, dirty: true };
   });
+  const branchElements = main.querySelectorAll('.project-branch-stem, .project-branch-arm');
   const patch = document.createElement('canvas');
   const patchContext = patch.getContext('2d');
   const maxRenderPixels = 1920 * 1080;
@@ -43,6 +44,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
   let controls = [];
   let controlBounds = [];
   let textRuns = [];
+  let branchLines = [];
   let screenWidth = 0;
   let screenHeight = 0;
   let socialInsetX = 0;
@@ -462,6 +464,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     const regions = [];
     textLayers.forEach((layer, index) => {
       const runs = textRuns.filter(run => Number(run.detail) === index);
+      if (index === 0) runs.push(...branchLines);
       layer.dirty = true;
       layer.bounds = null;
       if (!runs.length) return;
@@ -522,6 +525,12 @@ import { createPhysicsScene } from './home-physics.js?v=4';
       ctx.clearRect(0, 0, layer.image.width, layer.image.height);
       ctx.setTransform(source.width / screenWidth, 0, 0, source.height / screenHeight,
         -layer.bounds.x, -layer.bounds.y);
+      if (index === 0) {
+        for (const { x, top, width, height, color } of branchLines) {
+          ctx.fillStyle = color;
+          ctx.fillRect(x, top, width, height);
+        }
+      }
       ctx.textBaseline = 'alphabetic';
       for (const run of textRuns) {
         if (Number(run.detail) !== index) continue;
@@ -650,6 +659,11 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     if (source.height !== canvas.height) source.height = canvas.height;
     const origin = surface.getBoundingClientRect();
     content.classList.add('is-measuring');
+    branchLines = [...branchElements].map(element => {
+      const rect = element.getBoundingClientRect();
+      return { x: rect.left - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top,
+        width: rect.width, height: rect.height, color: getComputedStyle(element).backgroundColor };
+    });
     const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     textRuns = [];

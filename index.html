@@ -6,8 +6,8 @@
     <meta name="description" content="Joey Tan — Software Engineer." />
     <meta name="color-scheme" content="light" />
     <title>Joey Tan</title>
-    <link rel="stylesheet" href="/assets/home.css?v=6" />
-    <script src="/assets/home.js?v=5" type="module"></script>
+    <link rel="stylesheet" href="/assets/home.css?v=7" />
+    <script src="/assets/home.js?v=6" type="module"></script>
   </head>
   <body>
     <div class="site" data-open="false">
@@ -23,15 +23,38 @@
               Software Engineer<br />
               I enjoy difficult systems.
             </p>
-            <ul class="projects" aria-label="Projects">
+            <ul class="projects" role="list" aria-label="Projects">
               <li>
-                <a class="project-trigger" href="https://github.com/JTan2231/telete"
-                  data-project="telete"
-                  data-video="/assets/videos/cell-montage.mp4"
-                  data-description="I often found myself waiting on other agents to finish their work or wrangling Git worktrees, either myself or through another agent. I don't like worrying about how to work while working, so I built Telete to manage the flow of changes as I work with multiple agents in parallel.">
-                  <span class="project-name">Telete</span>
-                  <span class="subtitle">Agent concurrency manager</span>
+                <a class="project-trigger" href="https://github.com/jtan2231/principia"
+                  data-project="principia"
+                  data-description="I've been getting tired of manually instructing agents to use various tools I've put together for them. They often forget, I often forget, and things slip into the nether. If it's precise enough to be code, it should be code. Principia is thus an instantiation of my SDLC workflows in an agentic era.">
+                  <span class="project-name">Principia</span>
+                  <span class="subtitle">An agent IDE</span>
                 </a>
+                <ul class="subprojects" role="list">
+                  <li>
+                    <span class="project-branch-stem" aria-hidden="true"></span>
+                    <span class="project-branch-arm" aria-hidden="true"></span>
+                    <a class="project-trigger" href="https://github.com/JTan2231/telete"
+                      data-project="telete"
+                      data-video="/assets/videos/cell-montage.mp4"
+                      data-description="I often found myself waiting on other agents to finish their work or wrangling Git worktrees, either myself or through another agent. I don't like worrying about how to work while working, so I built Telete to manage the flow of changes as I work with multiple agents in parallel.">
+                      <span class="project-name">Telete</span>
+                      <span class="subtitle">Agent concurrency manager</span>
+                    </a>
+                  </li>
+                  <li>
+                    <span class="project-branch-stem" aria-hidden="true"></span>
+                    <span class="project-branch-arm" aria-hidden="true"></span>
+                    <a class="project-trigger" href="https://github.com/jtan2231/ashtray"
+                      data-project="ashtray"
+                      data-video="/assets/videos/taifu-montage.mp4?v=2"
+                      data-description="Making changes to broader systems with regular agent prose is fraught with peril. I found it far too easy for unvetted changes to slip through or for the model's reasoning to fall short in an otherwise well-formed chat message.&#10;&#10;Ashtray is an attempt to structure change proposals to make it clear to both parties what is changing, where, and what might be missing.">
+                      <span class="project-name">Ashtray</span>
+                      <span class="subtitle">Structured agent proposals</span>
+                    </a>
+                  </li>
+                </ul>
               </li>
               <li>
                 <a class="project-trigger" href="/suwa"
@@ -40,15 +63,6 @@
                   data-description="I want to learn Japanese. It turns out language learning is an incredibly daunting and demanding skill of the learner. So, this turned into an app that explores how we can convert the demands of consistency, exposure, and practice into a reliable, palatable, and effective experience.">
                   <span class="project-name">Suwa</span>
                   <span class="subtitle">Japanese language learning</span>
-                </a>
-              </li>
-              <li>
-                <a class="project-trigger" href="https://github.com/jtan2231/ashtray"
-                  data-project="ashtray"
-                  data-video="/assets/videos/taifu-montage.mp4?v=2"
-                  data-description="Making changes to broader systems with regular agent prose is fraught with peril. I found it far too easy for unvetted changes to slip through or for the model's reasoning to fall short in an otherwise well-formed chat message.&#10;&#10;Ashtray is an attempt to structure change proposals to make it clear to both parties what is changing, where, and what might be missing.">
-                  <span class="project-name">Ashtray</span>
-                  <span class="subtitle">Structured agent proposals</span>
                 </a>
               </li>
             </ul>
