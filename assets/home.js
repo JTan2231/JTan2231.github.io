@@ -582,12 +582,23 @@ import { loadChangelog } from './suwa-changelog.js';
     ctx.beginPath();
     ctx.rect(x, top, width, bottom - top);
     ctx.clip();
-    ctx.globalAlpha = logOpacity;
     for (const run of changelogRuns) {
       if (run.bottom < top + scroll) continue;
       if (run.top > bottom + scroll) break;
       paintRun(ctx, run, run.x, run.y - scroll);
     }
+    ctx.restore();
+  }
+
+  function fadeTextLayer(ctx, opacity) {
+    // WebKit can ignore globalAlpha on shadowed fillText. Apply the fade once
+    // to the finished glyphs, their shadows and underlines together.
+    ctx.save();
+    ctx.resetTransform();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.restore();
   }
 
@@ -609,14 +620,24 @@ import { loadChangelog } from './suwa-changelog.js';
         }
       }
       ctx.textBaseline = 'alphabetic';
+      const foreground = [];
       for (const run of textRuns) {
         if (Number(run.detail) !== index) continue;
-        const close = run.control === closeButton;
-        ctx.globalAlpha = !run.detail || close ? 1 : run.control ? labelOpacity : descriptionOpacity;
-        if (ctx.globalAlpha) paintRun(ctx, run, run.x, run.y + (close ? closeY : 0));
+        if (run.detail && run.control && (run.control === closeButton || labelOpacity === 1)) {
+          foreground.push(run);
+        } else if (!run.detail || descriptionOpacity || run.control) {
+          paintRun(ctx, run);
+        }
       }
-      ctx.globalAlpha = 1;
-      if (index === 1 && changelogBounds && logOpacity) paintChangelog(ctx);
+      if (index === 1) {
+        if (changelogBounds && logOpacity) paintChangelog(ctx);
+        const opacity = Math.max(descriptionOpacity, logOpacity);
+        if (opacity < 1) fadeTextLayer(ctx, opacity);
+        // Close and the incoming typewriter stay at full strength.
+        for (const run of foreground) {
+          paintRun(ctx, run, run.x, run.y + (run.control === closeButton ? closeY : 0));
+        }
+      }
       layer.dirty = false;
     });
     const ctx = patchContext;
