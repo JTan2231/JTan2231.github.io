@@ -56,12 +56,16 @@ import { loadChangelog } from './suwa-changelog.js';
   let textRuns = [];
   let changelogRuns = [];
   let changelogBounds = null;
-  let changelogSlide = 0;
   let changelogOpen = false;
+  let changelogTime = 0;
   let changelogProgress = 0;
+  let descriptionOpacity = 1;
+  let logOpacity = 0;
   let changelogTransition = null;
   let headingLift = 0;
-  const headingOffsets = new Map([link, changelogButton, closeButton].map(control => [control, { x: 0, y: 0, dx: 0 }]));
+  let titleSize = 0;
+  let secondarySize = 0;
+  const headingOffsets = new Map([link, changelogButton, closeButton].map(control => [control, { x: 0, y: 0, scale: 1 }]));
   let branchLines = [];
   let screenWidth = 0;
   let screenHeight = 0;
@@ -126,7 +130,7 @@ import { loadChangelog } from './suwa-changelog.js';
 
   function syncVideo() {
     clearTimeout(videoPauseTimer);
-    if (!active?.video || changelogOpen || reducedMotion.matches) {
+    if (!active?.video || reducedMotion.matches) {
       fadeVideo(false);
       if (reducedMotion.matches || document.hidden || !inView) video.pause();
       else videoPauseTimer = setTimeout(() => video.pause(), 850);
@@ -143,7 +147,7 @@ import { loadChangelog } from './suwa-changelog.js';
     video.play().then(() => {
       // play() also resolves when reopening during the fade-out, while the
       // video is still playing and will not emit another playing event.
-      if (active?.video === requestedSource && !changelogOpen && !reducedMotion.matches && !document.hidden && inView) {
+      if (active?.video === requestedSource && !reducedMotion.matches && !document.hidden && inView) {
         fadeVideo(true);
       }
     }).catch(() => {
@@ -544,20 +548,20 @@ import { loadChangelog } from './suwa-changelog.js';
     renderer.uploadBackground();
   }
 
-  function paintRun(ctx, run, dx = 0, dy = 0) {
+  function paintRun(ctx, run, x = run.x, y = run.y) {
     const text = run.word ? run.word.characters.slice(0, run.word.visible).join('') : run.text;
     if (!text) return;
     ctx.font = run.font;
     ctx.letterSpacing = run.spacing;
     ctx.fillStyle = ctx.shadowColor = run.color;
     ctx.shadowBlur = 1.2;
-    if (run.bullet) ctx.fillText('•', run.x - 16, run.y + dy);
-    ctx.fillText(text, run.x + dx, run.y + dy);
+    if (run.bullet) ctx.fillText('•', x - 16, y);
+    ctx.fillText(text, x, y);
     ctx.shadowBlur = 0;
     if (run.underline) {
       ctx.globalAlpha = .6;
       const width = text === run.text ? run.width : ctx.measureText(text).width;
-      ctx.fillRect(run.x + dx, run.y + dy + 5, width, 1);
+      ctx.fillRect(x, y + 5, width, 1);
       ctx.globalAlpha = 1;
     }
   }
@@ -567,13 +571,13 @@ import { loadChangelog } from './suwa-changelog.js';
     const scroll = changelog.scrollTop;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(x, top + changelogSlide, width, bottom - top - changelogSlide);
+    ctx.rect(x, top, width, bottom - top);
     ctx.clip();
-    ctx.globalAlpha = 2 * changelogProgress - 1;
+    ctx.globalAlpha = logOpacity;
     for (const run of changelogRuns) {
       if (run.bottom < top + scroll) continue;
-      if (run.top > bottom + scroll - changelogSlide) break;
-      paintRun(ctx, run, 0, changelogSlide - scroll);
+      if (run.top > bottom + scroll) break;
+      paintRun(ctx, run, run.x, run.y - scroll);
     }
     ctx.restore();
   }
@@ -599,11 +603,21 @@ import { loadChangelog } from './suwa-changelog.js';
       for (const run of textRuns) {
         if (Number(run.detail) !== index) continue;
         const offset = headingOffsets.get(run.control);
-        ctx.globalAlpha = run.detail && !offset ? Math.max(0, 1 - 2 * changelogProgress) : 1;
-        if (ctx.globalAlpha) paintRun(ctx, run, offset?.x, offset?.y);
+        ctx.globalAlpha = run.detail && !offset ? descriptionOpacity : 1;
+        if (!ctx.globalAlpha) continue;
+        if (offset) {
+          // Resize around the shared baseline, keeping the left edge anchored.
+          ctx.save();
+          ctx.translate(run.x + offset.x, run.y + offset.y);
+          ctx.scale(offset.scale, offset.scale);
+          paintRun(ctx, run, 0, 0);
+          ctx.restore();
+        } else {
+          paintRun(ctx, run);
+        }
       }
       ctx.globalAlpha = 1;
-      if (index === 1 && changelogBounds && changelogProgress > .5) paintChangelog(ctx);
+      if (index === 1 && changelogBounds && logOpacity) paintChangelog(ctx);
       layer.dirty = false;
     });
     const ctx = patchContext;
@@ -717,17 +731,22 @@ import { loadChangelog } from './suwa-changelog.js';
     // Measure ordinary HTML first; it also remains the complete fallback display.
     surface.classList.remove('is-rendered');
     controls.forEach(control => { control.style.transform = ''; });
-    headingOffsets.forEach((offset, control) => { control.style.translate = ''; });
-    changelog.style.removeProperty('--slide');
+    headingOffsets.forEach((offset, control) => {
+      control.style.translate = '';
+      control.style.fontSize = '';
+    });
     geometryDirty = true;
     const rendered = !!renderer && !compact.matches;
     canvas.hidden = !rendered;
     screenWidth = surface.clientWidth;
     screenHeight = surface.clientHeight;
-    if (!changelog.hidden) {
+    if (!changelogButton.hidden) {
+      // Both labels start in the same grid cell at title size for measurement.
       const gap = parseFloat(getComputedStyle(changelogButton.parentElement).columnGap);
-      headingOffsets.get(link).dx = changelogButton.offsetWidth + gap;
-      headingOffsets.get(changelogButton).dx = -link.offsetWidth - gap;
+      titleSize = parseFloat(getComputedStyle(link).fontSize);
+      secondarySize = parseFloat(getComputedStyle(closeButton).fontSize);
+      headingOffsets.get(link).advance = link.offsetWidth + gap;
+      headingOffsets.get(changelogButton).advance = changelogButton.offsetWidth + gap;
       headingLift = panel.offsetTop - screenHeight * .1;
     }
     const logoRadius = (socialLinks[0]?.link.offsetWidth ?? 0) / 2;
@@ -813,7 +832,7 @@ import { loadChangelog } from './suwa-changelog.js';
       const closeControl = run.control === closeButton;
       const underline = run.projectName
         ? hovered || focused || run.control.getAttribute('aria-expanded') === 'true'
-        : closeControl ? focused : run.control === link || hovered || focused || changelogOpen;
+        : closeControl ? focused : run.control === (changelogOpen ? changelogButton : link);
       const color = closeControl ? (hovered ? phosphor : muted) : run.normalColor;
       if (run.underline === underline && run.color === color) continue;
       run.underline = underline;
@@ -831,16 +850,26 @@ import { loadChangelog } from './suwa-changelog.js';
   function positionControls() {
     site.style.setProperty('--depth', depth);
     site.style.setProperty('--changelog', changelogProgress);
+    description.style.opacity = descriptionOpacity;
+    changelog.style.opacity = logOpacity;
     // Separate the two labels vertically as they pass one another.
     const arc = 18 * Math.sin(Math.PI * changelogProgress);
-    if (!changelog.hidden) {
-      changelogSlide = Math.max(0, headingLift * (1 - changelogProgress));
-      changelog.style.setProperty('--slide', changelogSlide + 'px');
-    }
+    // Clear the first entry before it fades in.
+    const lift = headingLift * (1 - (1 - changelogProgress) ** 4);
     headingOffsets.forEach((offset, control) => {
-      offset.x = offset.dx * changelogProgress;
-      offset.y = -headingLift * changelogProgress + Math.sign(offset.x) * arc;
-      control.style.translate = changelogProgress ? `${offset.x}px ${offset.y}px` : '';
+      offset.x = 0;
+      offset.y = -lift;
+      offset.scale = 1;
+      if (!changelogButton.hidden && control !== closeButton) {
+        const isLink = control === link;
+        const secondary = isLink ? changelogProgress : 1 - changelogProgress;
+        const size = titleSize + (secondarySize - titleSize) * secondary;
+        offset.scale = size / titleSize;
+        offset.x = headingOffsets.get(isLink ? changelogButton : link).advance * secondary;
+        offset.y += isLink ? arc : -arc;
+        control.style.fontSize = size + 'px';
+      }
+      control.style.translate = `${offset.x}px ${offset.y}px`;
     });
     if (!renderer || compact.matches) return;
     // Match native hit targets to both the plane's depth and the curved glass.
@@ -851,14 +880,15 @@ import { loadChangelog } from './suwa-changelog.js';
       const offset = headingOffsets.get(control);
       const x = screenWidth / 2 + (bounds.x + (offset?.x ?? 0) - screenWidth / 2) * scale;
       const y = screenHeight / 2 + (bounds.y + (offset?.y ?? 0) - screenHeight / 2) * scale;
-      const points = [[x, y], [x + originalWidth * scale, y], [x, y + originalHeight * scale],
-        [x + originalWidth * scale, y + originalHeight * scale]].map(([left, top]) => projectPoint(left, top));
+      const scaledWidth = originalWidth * scale * (offset?.scale ?? 1);
+      const points = [[x, y], [x + scaledWidth, y], [x, y + originalHeight * scale],
+        [x + scaledWidth, y + originalHeight * scale]].map(([left, top]) => projectPoint(left, top));
       const left = Math.min(...points.map(point => point.x));
       const top = Math.min(...points.map(point => point.y));
       const width = Math.max(...points.map(point => point.x)) - left;
       const height = Math.max(...points.map(point => point.y)) - top;
       control.style.transformOrigin = 'top left';
-      control.style.transform = `translate(${(left - x) / scale}px, ${(top - y) / scale}px) scale(${width / (originalWidth * scale)}, ${height / (originalHeight * scale)})`;
+      control.style.transform = `translate(${(left - x) / scale}px, ${(top - y) / scale}px) scale(${width / scaledWidth}, ${height / (originalHeight * scale)})`;
     }
   }
 
@@ -886,17 +916,28 @@ import { loadChangelog } from './suwa-changelog.js';
       if (active) link.focus({ preventScroll: true });
     }
     const target = Number(open);
-    changelogTransition = { from: changelogProgress, target, started: performance.now(),
-      duration: 600 * Math.abs(target - changelogProgress) };
-    if (active) syncVideo();
+    changelogTransition = { from: changelogTime, target, started: performance.now(),
+      duration: 600 * Math.abs(target - changelogTime) };
     draw();
+  }
+
+  function smoothstep(t) {
+    return t * t * (3 - 2 * t);
+  }
+
+  function setChangelogTime(t) {
+    changelogTime = t;
+    changelogProgress = smoothstep(t);
+    // Ease each half separately so the text fades in place without overlapping.
+    descriptionOpacity = smoothstep(Math.max(0, 1 - 2 * t));
+    logOpacity = smoothstep(Math.max(0, 2 * t - 1));
   }
 
   function updateChangelog(now) {
     if (!changelogTransition) return;
     const { from, target, started, duration } = changelogTransition;
     const t = duration && !reducedMotion.matches ? Math.max(0, Math.min(1, (now - started) / duration)) : 1;
-    changelogProgress = from + (target - from) * t * t * (3 - 2 * t);
+    setChangelogTime(from + (target - from) * t);
     geometryDirty = sceneDirty = textLayers[1].dirty = true;
     if (t === 1) {
       changelogTransition = null;
@@ -1022,7 +1063,7 @@ import { loadChangelog } from './suwa-changelog.js';
     if (active === project) { close(false); return; }
     active = project;
     changelogTransition = null;
-    changelogProgress = 0;
+    setChangelogTime(0);
     changelog.hidden = true;
     changelogButton.hidden = project !== projects.get('suwa');
     link.textContent = project.name;
