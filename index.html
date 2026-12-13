@@ -6,8 +6,8 @@
     <meta name="description" content="Joey Tan — Software Engineer." />
     <meta name="color-scheme" content="light" />
     <title>Joey Tan</title>
-    <link rel="stylesheet" href="/assets/home.css?v=8" />
-    <script src="/assets/home.js?v=7" type="module"></script>
+    <link rel="stylesheet" href="/assets/home.css?v=9" />
+    <script src="/assets/home.js?v=8" type="module"></script>
   </head>
   <body>
     <div class="site" data-open="false">
@@ -69,10 +69,12 @@
           <section class="projection" id="project-display" aria-labelledby="project-title" hidden>
             <div class="project-heading">
               <h2 class="project-title" id="project-title"><a class="project-link"></a></h2>
+              <button class="project-changelog" type="button" aria-expanded="false" aria-controls="suwa-changelog" hidden>changelog</button>
               <button class="project-close" type="button">Close</button>
             </div>
             <p class="project-description"></p>
           </section>
+          <section class="changelog" id="suwa-changelog" aria-label="Suwa changelog" tabindex="0" hidden></section>
         </div>
         <nav class="screen-socials" aria-label="Social profiles">
           <a class="screen-social screen-social--github" href="https://github.com/jtan2231/" target="_blank" rel="noopener noreferrer" aria-label="GitHub">

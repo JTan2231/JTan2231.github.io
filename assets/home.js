@@ -1,4 +1,5 @@
 import { createPhysicsScene } from './home-physics.js?v=4';
+import { loadChangelog } from './suwa-changelog.js';
 
 (() => {
   'use strict';
@@ -12,6 +13,10 @@ import { createPhysicsScene } from './home-physics.js?v=4';
   const physicsCanvas = surface.querySelector('.physics-canvas');
   const video = surface.querySelector('.project-video');
   const link = panel.querySelector('.project-link');
+  const changelogButton = panel.querySelector('.project-changelog');
+  const closeButton = panel.querySelector('.project-close');
+  const changelog = document.getElementById('suwa-changelog');
+  const socials = surface.querySelector('.screen-socials');
   const description = panel.querySelector('.project-description');
   const status = document.getElementById('project-status');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -49,6 +54,14 @@ import { createPhysicsScene } from './home-physics.js?v=4';
   let controls = [];
   let controlBounds = [];
   let textRuns = [];
+  let changelogRuns = [];
+  let changelogBounds = null;
+  let changelogSlide = 0;
+  let changelogOpen = false;
+  let changelogProgress = 0;
+  let changelogTransition = null;
+  let headingLift = 0;
+  const headingOffsets = new Map([link, changelogButton, closeButton].map(control => [control, { x: 0, y: 0, dx: 0 }]));
   let branchLines = [];
   let screenWidth = 0;
   let screenHeight = 0;
@@ -113,7 +126,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
 
   function syncVideo() {
     clearTimeout(videoPauseTimer);
-    if (!active?.video || reducedMotion.matches) {
+    if (!active?.video || changelogOpen || reducedMotion.matches) {
       fadeVideo(false);
       if (reducedMotion.matches || document.hidden || !inView) video.pause();
       else videoPauseTimer = setTimeout(() => video.pause(), 850);
@@ -130,7 +143,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     video.play().then(() => {
       // play() also resolves when reopening during the fade-out, while the
       // video is still playing and will not emit another playing event.
-      if (active?.video === requestedSource && !reducedMotion.matches && !document.hidden && inView) {
+      if (active?.video === requestedSource && !changelogOpen && !reducedMotion.matches && !document.hidden && inView) {
         fadeVideo(true);
       }
     }).catch(() => {
@@ -176,7 +189,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     const nodes = [];
     while (walker.nextNode()) {
-      if (!walker.currentNode.parentElement.closest('.typing-word')) nodes.push(walker.currentNode);
+      if (!walker.currentNode.parentElement.closest('.typing-word, [hidden]')) nodes.push(walker.currentNode);
     }
     for (const node of nodes) {
       const fragment = document.createDocumentFragment();
@@ -200,6 +213,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     if (reducedMotion.matches) return;
     // Branch strokes follow the text around them in DOM order.
     typingSteps = [...root.querySelectorAll('.typing-word, .project-branch')]
+      .filter(element => !element.closest('[hidden]'))
       .map(element => typingByElement.get(element));
     let length = 0;
     for (const step of typingSteps) {
@@ -467,7 +481,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
   function plane(detail) {
     return detail
       ? { scale: 900 / (900 - (1 - depth) * 60), opacity: Math.max(0, Math.min(1, (depth - .18) / .82)) }
-      : { scale: 900 / (900 + depth * 180), opacity: 1 - depth * .8 };
+      : { scale: 900 / (900 + depth * 180), opacity: (1 - depth * .8) * (1 - changelogProgress) };
   }
 
   function prepareTextLayers() {
@@ -477,6 +491,8 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     textLayers.forEach((layer, index) => {
       const runs = textRuns.filter(run => Number(run.detail) === index);
       if (index === 0) runs.push(...branchLines);
+      // Reserve the scrolling viewport and the full path of the heading, never the archive height.
+      if (index === 1 && changelogBounds) runs.push({ ...changelogBounds, top: screenHeight * .1 - 24 });
       layer.dirty = true;
       layer.bounds = null;
       if (!runs.length) return;
@@ -528,6 +544,40 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     renderer.uploadBackground();
   }
 
+  function paintRun(ctx, run, dx = 0, dy = 0) {
+    const text = run.word ? run.word.characters.slice(0, run.word.visible).join('') : run.text;
+    if (!text) return;
+    ctx.font = run.font;
+    ctx.letterSpacing = run.spacing;
+    ctx.fillStyle = ctx.shadowColor = run.color;
+    ctx.shadowBlur = 1.2;
+    if (run.bullet) ctx.fillText('•', run.x - 16, run.y + dy);
+    ctx.fillText(text, run.x + dx, run.y + dy);
+    ctx.shadowBlur = 0;
+    if (run.underline) {
+      ctx.globalAlpha = .6;
+      const width = text === run.text ? run.width : ctx.measureText(text).width;
+      ctx.fillRect(run.x + dx, run.y + dy + 5, width, 1);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function paintChangelog(ctx) {
+    const { x, top, width, bottom } = changelogBounds;
+    const scroll = changelog.scrollTop;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, top + changelogSlide, width, bottom - top - changelogSlide);
+    ctx.clip();
+    ctx.globalAlpha = 2 * changelogProgress - 1;
+    for (const run of changelogRuns) {
+      if (run.bottom < top + scroll) continue;
+      if (run.top > bottom + scroll - changelogSlide) break;
+      paintRun(ctx, run, 0, changelogSlide - scroll);
+    }
+    ctx.restore();
+  }
+
   function buildText() {
     if (!patchBounds) return;
     textLayers.forEach((layer, index) => {
@@ -548,22 +598,12 @@ import { createPhysicsScene } from './home-physics.js?v=4';
       ctx.textBaseline = 'alphabetic';
       for (const run of textRuns) {
         if (Number(run.detail) !== index) continue;
-        const text = run.word ? run.word.characters.slice(0, run.word.visible).join('') : run.text;
-        if (!text) continue;
-        ctx.font = run.font;
-        ctx.letterSpacing = run.spacing;
-        ctx.fillStyle = run.color;
-        ctx.shadowColor = run.color;
-        ctx.shadowBlur = 1.2;
-        ctx.fillText(text, run.x, run.y);
-        ctx.shadowBlur = 0;
-        if (run.underline) {
-          ctx.globalAlpha = .6;
-          const width = text === run.text ? run.width : ctx.measureText(text).width;
-          ctx.fillRect(run.x, run.y + 5, width, 1);
-          ctx.globalAlpha = 1;
-        }
+        const offset = headingOffsets.get(run.control);
+        ctx.globalAlpha = run.detail && !offset ? Math.max(0, 1 - 2 * changelogProgress) : 1;
+        if (ctx.globalAlpha) paintRun(ctx, run, offset?.x, offset?.y);
       }
+      ctx.globalAlpha = 1;
+      if (index === 1 && changelogBounds && changelogProgress > .5) paintChangelog(ctx);
       layer.dirty = false;
     });
     const ctx = patchContext;
@@ -652,14 +692,44 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     requestRender();
   }
 
+  function* measureWords(node, range) {
+    for (const match of node.textContent.matchAll(/\S+/g)) {
+      let index = match.index;
+      range.setStart(node, index);
+      range.setEnd(node, index + match[0].length);
+      const rects = range.getClientRects();
+      if (rects.length === 1) {
+        yield { text: match[0], index, rect: rects[0] };
+      } else if (rects.length) {
+        // A hyphenated word can cross lines in the native list. Its enclosing
+        // rectangle would put the entire word halfway between those lines.
+        for (const text of match[0]) {
+          range.setStart(node, index);
+          range.setEnd(node, index + text.length);
+          yield { text, index, rect: range.getBoundingClientRect() };
+          index += text.length;
+        }
+      }
+    }
+  }
+
   function measureScene() {
     // Measure ordinary HTML first; it also remains the complete fallback display.
     surface.classList.remove('is-rendered');
     controls.forEach(control => { control.style.transform = ''; });
+    headingOffsets.forEach((offset, control) => { control.style.translate = ''; });
+    changelog.style.removeProperty('--slide');
+    geometryDirty = true;
     const rendered = !!renderer && !compact.matches;
     canvas.hidden = !rendered;
     screenWidth = surface.clientWidth;
     screenHeight = surface.clientHeight;
+    if (!changelog.hidden) {
+      const gap = parseFloat(getComputedStyle(changelogButton.parentElement).columnGap);
+      headingOffsets.get(link).dx = changelogButton.offsetWidth + gap;
+      headingOffsets.get(changelogButton).dx = -link.offsetWidth - gap;
+      headingLift = panel.offsetTop - screenHeight * .1;
+    }
     const logoRadius = (socialLinks[0]?.link.offsetWidth ?? 0) / 2;
     // Keep the whole tile inside the glass, including at the rounded corners.
     const glassInset = rendered ? .12 : .08;
@@ -673,6 +743,12 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     if (source.height !== canvas.height) source.height = canvas.height;
     const origin = surface.getBoundingClientRect();
     content.classList.add('is-measuring');
+    const viewport = changelog.getBoundingClientRect();
+    changelogBounds = changelog.hidden ? null : {
+      x: viewport.left - origin.left, width: viewport.width,
+      top: viewport.top - origin.top, bottom: viewport.bottom - origin.top
+    };
+    const scroll = changelog.scrollTop;
     branchLines = [...branchElements].map(element => {
       const rect = element.getBoundingClientRect();
       return { x: rect.left - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top,
@@ -682,10 +758,12 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     textRuns = [];
+    changelogRuns = [];
     while (walker.nextNode()) {
       const node = walker.currentNode;
       const element = node.parentElement;
       if (element.closest('[hidden]')) continue;
+      const inLog = changelog.contains(element);
       const style = getComputedStyle(element);
       const word = typingByElement.get(element);
       const decoration = word ? getComputedStyle(element.parentElement) : style;
@@ -694,17 +772,20 @@ import { createPhysicsScene } from './home-physics.js?v=4';
       const metrics = textContext.measureText('Mg');
       const ascent = metrics.fontBoundingBoxAscent ?? size * .9;
       const descent = metrics.fontBoundingBoxDescent ?? size * .22;
-      for (const match of node.textContent.matchAll(/\S+/g)) {
-        range.setStart(node, match.index);
-        range.setEnd(node, match.index + match[0].length);
-        const rect = range.getBoundingClientRect();
+      for (const { text, index, rect } of measureWords(node, range)) {
         if (!rect.width || !rect.height) continue;
-        textRuns.push({ text: match[0], font: style.font,
+        const top = rect.top - origin.top + (inLog ? scroll : 0);
+        const run = { text, font: style.font,
           spacing: style.letterSpacing === 'normal' ? '0px' : style.letterSpacing,
           color: style.color, normalColor: style.color, x: rect.left - origin.left,
-          y: rect.top - origin.top + (rect.height - ascent - descent) / 2 + ascent,
-          top: rect.top - origin.top, bottom: rect.bottom - origin.top,
-          width: rect.width, underline: decoration.textDecorationLine.includes('underline'), word,
+          y: top + (rect.height - ascent - descent) / 2 + ascent, top, bottom: top + rect.height,
+          width: rect.width };
+        if (inLog) {
+          run.bullet = element.tagName === 'LI' && index === 0;
+          changelogRuns.push(run);
+          continue;
+        }
+        textRuns.push({ ...run, underline: decoration.textDecorationLine.includes('underline'), word,
           control: element.closest('a, button'), projectName: !!element.closest('.project-name'),
           detail: panel.contains(element) });
       }
@@ -729,10 +810,10 @@ import { createPhysicsScene } from './home-physics.js?v=4';
       if (!run.control) continue;
       const hovered = run.control.matches(':hover');
       const focused = run.control.matches(':focus-visible');
-      const closeControl = run.control.classList.contains('project-close');
+      const closeControl = run.control === closeButton;
       const underline = run.projectName
         ? hovered || focused || run.control.getAttribute('aria-expanded') === 'true'
-        : closeControl ? focused : run.control.classList.contains('project-link');
+        : closeControl ? focused : run.control === link || hovered || focused || changelogOpen;
       const color = closeControl ? (hovered ? phosphor : muted) : run.normalColor;
       if (run.underline === underline && run.color === color) continue;
       run.underline = underline;
@@ -749,14 +830,27 @@ import { createPhysicsScene } from './home-physics.js?v=4';
 
   function positionControls() {
     site.style.setProperty('--depth', depth);
+    site.style.setProperty('--changelog', changelogProgress);
+    // Separate the two labels vertically as they pass one another.
+    const arc = 18 * Math.sin(Math.PI * changelogProgress);
+    if (!changelog.hidden) {
+      changelogSlide = Math.max(0, headingLift * (1 - changelogProgress));
+      changelog.style.setProperty('--slide', changelogSlide + 'px');
+    }
+    headingOffsets.forEach((offset, control) => {
+      offset.x = offset.dx * changelogProgress;
+      offset.y = -headingLift * changelogProgress + Math.sign(offset.x) * arc;
+      control.style.translate = changelogProgress ? `${offset.x}px ${offset.y}px` : '';
+    });
     if (!renderer || compact.matches) return;
     // Match native hit targets to both the plane's depth and the curved glass.
     for (const bounds of controlBounds) {
       const { control, width: originalWidth, height: originalHeight } = bounds;
       if (!originalWidth || !originalHeight) continue;
       const { scale } = plane(bounds.detail);
-      const x = screenWidth / 2 + (bounds.x - screenWidth / 2) * scale;
-      const y = screenHeight / 2 + (bounds.y - screenHeight / 2) * scale;
+      const offset = headingOffsets.get(control);
+      const x = screenWidth / 2 + (bounds.x + (offset?.x ?? 0) - screenWidth / 2) * scale;
+      const y = screenHeight / 2 + (bounds.y + (offset?.y ?? 0) - screenHeight / 2) * scale;
       const points = [[x, y], [x + originalWidth * scale, y], [x, y + originalHeight * scale],
         [x + originalWidth * scale, y + originalHeight * scale]].map(([left, top]) => projectPoint(left, top));
       const left = Math.min(...points.map(point => point.x));
@@ -772,6 +866,45 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     transition = { from: depth, target, started: performance.now(),
       duration: reducedMotion.matches ? 0 : 520 * Math.abs(target - depth) };
     requestRender();
+  }
+
+  function setChangelog(open) {
+    if (changelogOpen === open) return;
+    finishTyping();
+    changelogOpen = open;
+    changelogButton.setAttribute('aria-expanded', String(open));
+    description.inert = socials.inert = open;
+    changelog.inert = !open;
+    if (open) {
+      changelog.hidden = false;
+      changelog.scrollTop = 0;
+      loadChangelog(changelog);
+      link.setAttribute('aria-label', 'Suwa description');
+      changelog.focus({ preventScroll: true });
+    } else {
+      link.removeAttribute('aria-label');
+      if (active) link.focus({ preventScroll: true });
+    }
+    const target = Number(open);
+    changelogTransition = { from: changelogProgress, target, started: performance.now(),
+      duration: 600 * Math.abs(target - changelogProgress) };
+    if (active) syncVideo();
+    draw();
+  }
+
+  function updateChangelog(now) {
+    if (!changelogTransition) return;
+    const { from, target, started, duration } = changelogTransition;
+    const t = duration && !reducedMotion.matches ? Math.max(0, Math.min(1, (now - started) / duration)) : 1;
+    changelogProgress = from + (target - from) * t * t * (3 - 2 * t);
+    geometryDirty = sceneDirty = textLayers[1].dirty = true;
+    if (t === 1) {
+      changelogTransition = null;
+      if (!target) {
+        changelog.hidden = true;
+        layoutDirty = true;
+      }
+    }
   }
 
   function updateTransition(now) {
@@ -835,6 +968,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     lastTick = now;
     updateTyping(now);
     updateTransition(now);
+    updateChangelog(now);
     const layoutChanged = layoutDirty;
     if (layoutChanged) {
       layoutDirty = false;
@@ -856,14 +990,14 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     }
     const amount = videoAmount(now);
     surface.style.setProperty('--video-amount', amount);
-    const physicsOpacity = reducedMotion.matches && active ? 0 : 1 - amount;
+    const physicsOpacity = reducedMotion.matches && active ? 0 : (1 - amount) * (1 - changelogProgress);
     physics?.setVisible(physicsOpacity > 0);
     physics?.setClawActive(!active);
     if (physics?.update(now) && rendered) renderer.uploadPhysics();
     if (rendered && screenWidth && screenHeight) {
       if (!renderer.paint(amount, physicsOpacity)) { useTextDisplay(); return; }
     }
-    if (typing || transition || layoutDirty || sceneDirty || physics?.moving ||
+    if (typing || transition || changelogTransition || layoutDirty || sceneDirty || physics?.moving ||
         (!reducedMotion.matches && (socialLinks.length || rendered || amount !== videoFade.to))) requestRender();
     else nextFrame = lastTick = 0;
   }
@@ -871,6 +1005,7 @@ import { createPhysicsScene } from './home-physics.js?v=4';
   function close(returnFocus = true) {
     const previous = active;
     active = null;
+    setChangelog(false);
     syncVideo();
     main.inert = false;
     panel.inert = true;
@@ -886,6 +1021,10 @@ import { createPhysicsScene } from './home-physics.js?v=4';
   function open(project) {
     if (active === project) { close(false); return; }
     active = project;
+    changelogTransition = null;
+    changelogProgress = 0;
+    changelog.hidden = true;
+    changelogButton.hidden = project !== projects.get('suwa');
     link.textContent = project.name;
     link.href = project.url;
     description.textContent = project.description;
@@ -918,7 +1057,20 @@ import { createPhysicsScene } from './home-physics.js?v=4';
     anchor.replaceWith(button);
   });
 
-  panel.querySelector('.project-close').addEventListener('click', () => close());
+  closeButton.addEventListener('click', () => close());
+  changelogButton.addEventListener('click', () => setChangelog(true));
+  link.addEventListener('click', event => {
+    if (!changelogOpen) return;
+    event.preventDefault();
+    setChangelog(false);
+  });
+  new MutationObserver(() => {
+    if (!changelog.hidden) draw();
+  }).observe(changelog, { childList: true, subtree: true });
+  changelog.addEventListener('scroll', () => {
+    textLayers[1].dirty = sceneDirty = true;
+    requestRender();
+  });
   controls = [...content.querySelectorAll('a, button')];
   controls.forEach(control => {
     control.addEventListener('pointerenter', decorate);
