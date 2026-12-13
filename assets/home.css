@@ -133,18 +133,23 @@ a:focus, button:focus { outline: none; }
 }
 /* Measure both planes at rest before painting their depth into the CRT texture. */
 .screen-content.is-measuring > :is(main, .projection) { transform: none; }
-/* Keep the paragraph still as the two labels trade size and position. */
-.project-heading { display: grid; grid-template: 48px / 1fr auto; align-items: baseline; gap: 16px; margin-bottom: 18px; }
-.project-title, .project-changelog { grid-area: 1 / 1; justify-self: start; }
-.project-title { margin: 0; font-weight: 400; }
+/* Keep the paragraph still when the labels swap at the midpoint. */
+.project-heading { display: flex; height: 48px; align-items: baseline; gap: 16px; margin-bottom: 18px; }
+.project-title { margin: 0; font-size: 13px; font-weight: 400; line-height: 1.2; }
 .project-link { display: inline-block; min-height: 44px; color: inherit; text-decoration: none; }
 .project-heading button { min-height: 44px; padding: 0; border: 0; background: transparent; font: 13px/1.5 Arial, Helvetica, sans-serif; cursor: pointer; }
-.project-close { grid-area: 1 / 2; color: var(--muted); }
+.project-close { margin-left: auto; color: var(--muted); }
 .project-close:hover { color: var(--phosphor); }
 .project-changelog { display: flex; color: inherit; }
-.project-title, .project-heading .project-changelog { font-size: 24px; line-height: 1.2; }
-.project-heading:not(:has([aria-expanded="true"])) .project-link,
-.project-changelog[aria-expanded="true"] { text-decoration-line: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; }
+.project-heading.is-changelog .project-changelog { order: -1; }
+.project-heading:not(.is-changelog) .project-link,
+.project-heading.is-changelog .project-changelog {
+  font-size: 24px;
+  line-height: 1.2;
+  text-decoration-line: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1px;
+}
 .project-heading :focus-visible { outline: 1px solid var(--muted); outline-offset: 3px; }
 .project-description { margin: 0; font-size: 16px; line-height: 1.7; white-space: pre-line; }
 .changelog {

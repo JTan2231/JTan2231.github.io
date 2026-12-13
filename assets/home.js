@@ -12,8 +12,10 @@ import { loadChangelog } from './suwa-changelog.js';
   const canvas = surface.querySelector('.screen-canvas');
   const physicsCanvas = surface.querySelector('.physics-canvas');
   const video = surface.querySelector('.project-video');
+  const heading = panel.querySelector('.project-heading');
   const link = panel.querySelector('.project-link');
   const changelogButton = panel.querySelector('.project-changelog');
+  const labels = [link, changelogButton];
   const closeButton = panel.querySelector('.project-close');
   const changelog = document.getElementById('suwa-changelog');
   const socials = surface.querySelector('.screen-socials');
@@ -28,6 +30,8 @@ import { loadChangelog } from './suwa-changelog.js';
   ].filter(({ link }) => link);
   const effects = { curvature: .15, rolling: .85, period: 4.6, wear: .75, letterGrit: .65 };
   const socialFrameInterval = 1000 / 24;
+  const changelogDuration = 840;
+  const labelCharacterInterval = 40;
   const projects = new Map();
   const typingByElement = new WeakMap();
   const visitedViews = new WeakSet();
@@ -62,10 +66,9 @@ import { loadChangelog } from './suwa-changelog.js';
   let descriptionOpacity = 1;
   let logOpacity = 0;
   let changelogTransition = null;
+  let labelOpacity = 1;
   let headingLift = 0;
-  let titleSize = 0;
-  let secondarySize = 0;
-  const headingOffsets = new Map([link, changelogButton, closeButton].map(control => [control, { x: 0, y: 0, scale: 1 }]));
+  let closeY = 0;
   let branchLines = [];
   let screenWidth = 0;
   let screenHeight = 0;
@@ -230,7 +233,8 @@ import { loadChangelog } from './suwa-changelog.js';
   }
 
   function updateTyping(now) {
-    if (!typing) return;
+    // Leave a partially typed blurb as-is until it has faded out.
+    if (!typing || (active && changelogOpen)) return;
     const count = Math.floor((now - typing.started) / 20);
     if (count !== typing.previous) {
       typingSteps.forEach(step => revealStep(step,
@@ -496,7 +500,11 @@ import { loadChangelog } from './suwa-changelog.js';
       const runs = textRuns.filter(run => Number(run.detail) === index);
       if (index === 0) runs.push(...branchLines);
       // Reserve the scrolling viewport and the full path of the heading, never the archive height.
-      if (index === 1 && changelogBounds) runs.push({ ...changelogBounds, top: screenHeight * .1 - 24 });
+      if (index === 1 && changelogBounds) runs.push(changelogBounds);
+      if (index === 1 && !changelogButton.hidden) {
+        const close = runs.find(run => run.control === closeButton);
+        if (close) runs.push({ ...close, top: close.top - headingLift, bottom: close.bottom - headingLift });
+      }
       layer.dirty = true;
       layer.bounds = null;
       if (!runs.length) return;
@@ -559,10 +567,11 @@ import { loadChangelog } from './suwa-changelog.js';
     ctx.fillText(text, x, y);
     ctx.shadowBlur = 0;
     if (run.underline) {
-      ctx.globalAlpha = .6;
+      const opacity = ctx.globalAlpha;
+      ctx.globalAlpha = opacity * .6;
       const width = text === run.text ? run.width : ctx.measureText(text).width;
       ctx.fillRect(x, y + 5, width, 1);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = opacity;
     }
   }
 
@@ -602,19 +611,9 @@ import { loadChangelog } from './suwa-changelog.js';
       ctx.textBaseline = 'alphabetic';
       for (const run of textRuns) {
         if (Number(run.detail) !== index) continue;
-        const offset = headingOffsets.get(run.control);
-        ctx.globalAlpha = run.detail && !offset ? descriptionOpacity : 1;
-        if (!ctx.globalAlpha) continue;
-        if (offset) {
-          // Resize around the shared baseline, keeping the left edge anchored.
-          ctx.save();
-          ctx.translate(run.x + offset.x, run.y + offset.y);
-          ctx.scale(offset.scale, offset.scale);
-          paintRun(ctx, run, 0, 0);
-          ctx.restore();
-        } else {
-          paintRun(ctx, run);
-        }
+        const close = run.control === closeButton;
+        ctx.globalAlpha = !run.detail || close ? 1 : run.control ? labelOpacity : descriptionOpacity;
+        if (ctx.globalAlpha) paintRun(ctx, run, run.x, run.y + (close ? closeY : 0));
       }
       ctx.globalAlpha = 1;
       if (index === 1 && changelogBounds && logOpacity) paintChangelog(ctx);
@@ -731,24 +730,14 @@ import { loadChangelog } from './suwa-changelog.js';
     // Measure ordinary HTML first; it also remains the complete fallback display.
     surface.classList.remove('is-rendered');
     controls.forEach(control => { control.style.transform = ''; });
-    headingOffsets.forEach((offset, control) => {
-      control.style.translate = '';
-      control.style.fontSize = '';
-    });
+    closeButton.style.translate = '';
     geometryDirty = true;
     const rendered = !!renderer && !compact.matches;
     canvas.hidden = !rendered;
     screenWidth = surface.clientWidth;
     screenHeight = surface.clientHeight;
-    if (!changelogButton.hidden) {
-      // Both labels start in the same grid cell at title size for measurement.
-      const gap = parseFloat(getComputedStyle(changelogButton.parentElement).columnGap);
-      titleSize = parseFloat(getComputedStyle(link).fontSize);
-      secondarySize = parseFloat(getComputedStyle(closeButton).fontSize);
-      headingOffsets.get(link).advance = link.offsetWidth + gap;
-      headingOffsets.get(changelogButton).advance = changelogButton.offsetWidth + gap;
-      headingLift = panel.offsetTop - screenHeight * .1;
-    }
+    headingLift = changelogButton.hidden ? 0 : panel.offsetTop - screenHeight * .1;
+    for (const label of labels) label.style.translate = changelog.hidden ? '' : `0 ${-headingLift}px`;
     const logoRadius = (socialLinks[0]?.link.offsetWidth ?? 0) / 2;
     // Keep the whole tile inside the glass, including at the rounded corners.
     const glassInset = rendered ? .12 : .08;
@@ -832,7 +821,7 @@ import { loadChangelog } from './suwa-changelog.js';
       const closeControl = run.control === closeButton;
       const underline = run.projectName
         ? hovered || focused || run.control.getAttribute('aria-expanded') === 'true'
-        : closeControl ? focused : run.control === (changelogOpen ? changelogButton : link);
+        : closeControl ? focused : run.control === (changelog.hidden ? link : changelogButton);
       const color = closeControl ? (hovered ? phosphor : muted) : run.normalColor;
       if (run.underline === underline && run.color === color) continue;
       run.underline = underline;
@@ -852,35 +841,19 @@ import { loadChangelog } from './suwa-changelog.js';
     site.style.setProperty('--changelog', changelogProgress);
     description.style.opacity = descriptionOpacity;
     changelog.style.opacity = logOpacity;
-    // Separate the two labels vertically as they pass one another.
-    const arc = 18 * Math.sin(Math.PI * changelogProgress);
-    // Clear the first entry before it fades in.
-    const lift = headingLift * (1 - (1 - changelogProgress) ** 4);
-    headingOffsets.forEach((offset, control) => {
-      offset.x = 0;
-      offset.y = -lift;
-      offset.scale = 1;
-      if (!changelogButton.hidden && control !== closeButton) {
-        const isLink = control === link;
-        const secondary = isLink ? changelogProgress : 1 - changelogProgress;
-        const size = titleSize + (secondarySize - titleSize) * secondary;
-        offset.scale = size / titleSize;
-        offset.x = headingOffsets.get(isLink ? changelogButton : link).advance * secondary;
-        offset.y += isLink ? arc : -arc;
-        control.style.fontSize = size + 'px';
-      }
-      control.style.translate = `${offset.x}px ${offset.y}px`;
-    });
+    for (const label of labels) label.style.opacity = labelOpacity;
+    // Only Close travels between the two layouts. The labels are measured in place.
+    closeY = -headingLift * smoothstep(Math.min(1, 2 * changelogTime));
+    closeButton.style.translate = `0 ${closeY}px`;
     if (!renderer || compact.matches) return;
     // Match native hit targets to both the plane's depth and the curved glass.
     for (const bounds of controlBounds) {
       const { control, width: originalWidth, height: originalHeight } = bounds;
       if (!originalWidth || !originalHeight) continue;
       const { scale } = plane(bounds.detail);
-      const offset = headingOffsets.get(control);
-      const x = screenWidth / 2 + (bounds.x + (offset?.x ?? 0) - screenWidth / 2) * scale;
-      const y = screenHeight / 2 + (bounds.y + (offset?.y ?? 0) - screenHeight / 2) * scale;
-      const scaledWidth = originalWidth * scale * (offset?.scale ?? 1);
+      const x = screenWidth / 2 + (bounds.x - screenWidth / 2) * scale;
+      const y = screenHeight / 2 + (bounds.y + (control === closeButton ? closeY : 0) - screenHeight / 2) * scale;
+      const scaledWidth = originalWidth * scale;
       const points = [[x, y], [x + scaledWidth, y], [x, y + originalHeight * scale],
         [x + scaledWidth, y + originalHeight * scale]].map(([left, top]) => projectPoint(left, top));
       const left = Math.min(...points.map(point => point.x));
@@ -900,25 +873,21 @@ import { loadChangelog } from './suwa-changelog.js';
 
   function setChangelog(open) {
     if (changelogOpen === open) return;
-    finishTyping();
     changelogOpen = open;
     changelogButton.setAttribute('aria-expanded', String(open));
     description.inert = socials.inert = open;
     changelog.inert = !open;
     if (open) {
-      changelog.hidden = false;
-      changelog.scrollTop = 0;
       loadChangelog(changelog);
       link.setAttribute('aria-label', 'Suwa description');
-      changelog.focus({ preventScroll: true });
     } else {
       link.removeAttribute('aria-label');
       if (active) link.focus({ preventScroll: true });
     }
     const target = Number(open);
     changelogTransition = { from: changelogTime, target, started: performance.now(),
-      duration: 600 * Math.abs(target - changelogTime) };
-    draw();
+      duration: changelogDuration * Math.abs(target - changelogTime) };
+    requestRender();
   }
 
   function smoothstep(t) {
@@ -928,9 +897,9 @@ import { loadChangelog } from './suwa-changelog.js';
   function setChangelogTime(t) {
     changelogTime = t;
     changelogProgress = smoothstep(t);
-    // Ease each half separately so the text fades in place without overlapping.
-    descriptionOpacity = smoothstep(Math.max(0, 1 - 2 * t));
-    logOpacity = smoothstep(Math.max(0, 2 * t - 1));
+    // Give each block the full half-transition to fade at a steady rate.
+    descriptionOpacity = Math.max(0, 1 - 2 * t);
+    logOpacity = Math.max(0, 2 * t - 1);
   }
 
   function updateChangelog(now) {
@@ -938,14 +907,34 @@ import { loadChangelog } from './suwa-changelog.js';
     const { from, target, started, duration } = changelogTransition;
     const t = duration && !reducedMotion.matches ? Math.max(0, Math.min(1, (now - started) / duration)) : 1;
     setChangelogTime(from + (target - from) * t);
-    geometryDirty = sceneDirty = textLayers[1].dirty = true;
-    if (t === 1) {
-      changelogTransition = null;
-      if (!target) {
-        changelog.hidden = true;
-        layoutDirty = true;
+
+    // Swap while both blocks are invisible. Keep the outgoing underline and
+    // size until then, and measure the archive only when it becomes visible.
+    const progress = changelogOpen ? changelogTime : 1 - changelogTime;
+    const incoming = progress >= .5;
+    const showLog = incoming ? changelogOpen : !changelogOpen;
+    if (showLog !== heading.classList.contains('is-changelog')) {
+      if (active) finishTyping();
+      changelog.hidden = !showLog;
+      heading.classList.toggle('is-changelog', showLog);
+      if (showLog) {
+        changelog.scrollTop = 0;
+        changelog.focus({ preventScroll: true });
+      }
+      layoutDirty = true;
+    }
+    labelOpacity = incoming ? 1 : 1 - 2 * progress;
+    if (incoming) {
+      // Type both labels concurrently at full strength in their final positions.
+      const elapsed = (progress - .5) * changelogDuration;
+      const count = Math.floor(elapsed / labelCharacterInterval);
+      for (const label of labels) {
+        const step = typingByElement.get(label.firstElementChild);
+        revealStep(step, !active || t === 1 ? step.length : Math.min(step.length, count));
       }
     }
+    geometryDirty = sceneDirty = textLayers[1].dirty = true;
+    if (t === 1) changelogTransition = null;
   }
 
   function updateTransition(now) {
@@ -1064,6 +1053,8 @@ import { loadChangelog } from './suwa-changelog.js';
     active = project;
     changelogTransition = null;
     setChangelogTime(0);
+    labelOpacity = 1;
+    heading.classList.remove('is-changelog');
     changelog.hidden = true;
     changelogButton.hidden = project !== projects.get('suwa');
     link.textContent = project.name;
@@ -1101,7 +1092,7 @@ import { loadChangelog } from './suwa-changelog.js';
   closeButton.addEventListener('click', () => close());
   changelogButton.addEventListener('click', () => setChangelog(true));
   link.addEventListener('click', event => {
-    if (!changelogOpen) return;
+    if (!changelogOpen && changelog.hidden) return;
     event.preventDefault();
     setChangelog(false);
   });
