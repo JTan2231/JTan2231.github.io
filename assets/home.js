@@ -84,7 +84,7 @@ import { loadChangelog } from './suwa-changelog.js';
   let nextSocialFrame = 0;
   let elapsed = 0;
   let inView = false;
-  let base = 1;
+  const glassColor = new Float32Array(3);
   let typing = null;
   let typingSteps = [];
   let videoFade = { from: 0, to: 0, started: 0 };
@@ -267,14 +267,28 @@ import { loadChangelog } from './suwa-changelog.js';
  uniform vec2 u_videoScale;
  uniform float u_videoFade,u_physicsOpacity;
  uniform vec2 u_density;
- uniform float u_scan,u_time,u_roll,u_period,u_wear,u_base,u_letterGrit;
+ uniform float u_scan,u_time,u_roll,u_period,u_wear,u_letterGrit;
+ uniform vec3 u_base;
  float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  void main(){
-   // Fade the entire screen into the page before reaching the mesh boundary.
+   // Leave room on the curved mesh for the glow outside the glass.
    vec2 p=abs(v_uv*2.0-1.0)-vec2(.59,.58);
    float sd=length(max(p,0.0))+min(max(p.x,p.y),0.0)-.40;
-   float mask=smoothstep(0.0,.14,-sd);
-   if(mask<=0.0)discard;
+   if(sd>=0.)discard;
+   float inside=-sd-.07;
+   // Convert the distance along the edge normal to CSS pixels on wide or tall screens.
+   float rim=0.;
+   if(inside<.16){
+     vec2 halfSize=vec2(220.,187.)*u_density;
+     float pixels=inside/length(normalize(max(p,0.))/halfSize);
+     rim=1.-smoothstep(0.,4.,abs(pixels));
+     if(inside<0.){
+       float halo=exp(pixels/10.)*smoothstep(0.,.04,-sd);
+       gl_FragColor=vec4(mix(vec3(.17,1.,.62),vec3(.93,1.,.96),rim),
+                         mix(.64*halo,1.,rim));
+       return;
+     }
+   }
    float rollY=1.2-fract(u_time/u_period+.32)*1.4;
    // Tilt the light three degrees, independent of the screen's aspect ratio.
    float rollSlope=.052408*(440.*u_density.x)/(374.*u_density.y);
@@ -302,8 +316,8 @@ import { loadChangelog } from './suwa-changelog.js';
    c=mix(c,ghost,u_wear*.095);
    vec3 bloom=(texture2D(u_texture,sampleUV+vec2(.0045,.0025)/u_density).rgb
              +texture2D(u_texture,sampleUV-vec2(.0045,.0025)/u_density).rgb)*.5;
-   c-=max(vec3(0.),vec3(u_base)-bloom)*u_wear*.12;
-   float inkMask=smoothstep(.045,.34,u_base-sharp.r);
+   c-=max(vec3(0.),u_base-bloom)*u_wear*.12;
+   float inkMask=smoothstep(.045,.34,u_base.g-sharp.g);
    if(u_physicsOpacity>0.){
      vec4 shapes=texture2D(u_physics,sampleUV);
      c=mix(c,shapes.rgb,shapes.a*u_physicsOpacity*(1.-inkMask));
@@ -316,22 +330,22 @@ import { loadChangelog } from './suwa-changelog.js';
                  +texture2D(u_video,videoUV-vec2(.0022,0.)).rgb*.2
                  +texture2D(u_video,videoUV+vec2(.0022,0.)).rgb*.2;
      footage=clamp((footage-.5)*1.25+.5,0.,1.)*.85;
-     c+=(footage-vec3(u_base))*u_videoFade*(1.-inkMask);
+     c+=(footage-u_base)*u_videoFade*(1.-inkMask);
    }
    float raster=.5+.5*sin(v_uv.y*300.*u_density.y*6.283185);
-   c=mix(c,vec3(u_base),u_scan*(1.-raster)*(.10+.23*u_wear));
+   c=mix(c,u_base,u_scan*(1.-raster)*(.10+.23*u_wear));
    float letterFleck=hash(floor(sampleUV*vec2(620.,510.)*u_density)+vec2(83.,11.));
    float wornPatches=smoothstep(.84,.97,letterFleck)*.62;
    float unevenPhosphor=.88+.16*hash(floor(sampleUV*vec2(240.,310.)*u_density)+vec2(4.,19.));
-   vec3 wornInk=vec3(u_base)+(c-vec3(u_base))*unevenPhosphor*(1.-wornPatches);
+   vec3 wornInk=u_base+(c-u_base)*unevenPhosphor*(1.-wornPatches);
    c=mix(c,wornInk,inkMask*u_letterGrit);
    // Keep the rolling light on the glass without displacing or relighting the ink.
    c-=vec3((band*.040-trailing*.015)*(1.-inkMask));
    float edge=pow(abs(v_uv.x-.5)*2.0,6.0)+pow(abs(v_uv.y-.5)*2.0,6.0);
-   c=mix(c,vec3(u_base*.98),clamp(edge,0.,1.)*(.08+.13*u_wear));
-   // Fade the curved glass into the white page at the edge.
-   c=mix(vec3(u_base),c,smoothstep(0.0,.24,-sd));
-   gl_FragColor=vec4(c,mask);
+   c=mix(c,u_base*.98,clamp(edge,0.,1.)*(.08+.13*u_wear));
+   c=mix(vec3(.48,1.,.74),c,smoothstep(0.,.16,inside));
+   c=mix(c,vec3(.93,1.,.96),rim);
+   gl_FragColor=vec4(c,1.);
  }`;
 
   function createRenderer() {
@@ -463,7 +477,7 @@ import { loadChangelog } from './suwa-changelog.js';
           set('roll', reducedMotion.matches ? 0 : effects.rolling);
           set('period', effects.period);
           set('wear', effects.wear);
-          set('base', base);
+          gl.uniform3fv(uniforms.base, glassColor);
           set('physicsOpacity', physics ? physicsOpacity : 0);
           set('letterGrit', effects.letterGrit);
           set('videoFade', ready ? amount * .21 : 0);
@@ -541,7 +555,10 @@ import { loadChangelog } from './suwa-changelog.js';
   function buildBackground() {
     const style = getComputedStyle(document.documentElement);
     const background = style.getPropertyValue('--glass').trim();
-    base = parseInt(background.slice(1, 3), 16) / 255;
+    const rgb = parseInt(background.slice(1), 16);
+    glassColor[0] = (rgb >> 16) / 255;
+    glassColor[1] = ((rgb >> 8) & 255) / 255;
+    glassColor[2] = (rgb & 255) / 255;
     const ctx = textContext;
     ctx.setTransform(source.width / screenWidth, 0, 0, source.height / screenHeight, 0, 0);
     ctx.fillStyle = background;

@@ -1,12 +1,12 @@
 :root {
   color-scheme: light;
   font-family: Arial, Helvetica, sans-serif;
-  --page: #ffffff;
+  --page: #000000;
   --ink: #222222;
   --muted: #666666;
   --intro: #555555;
   --trace: #bbbbbb;
-  --glass: #ffffff;
+  --glass: #d2fbe5;
   --phosphor: #222222;
   --roll: #222222;
   --raster: #0000000d;
@@ -39,6 +39,10 @@ body {
   color: var(--phosphor);
   -webkit-user-select: none;
   user-select: none;
+}
+.screen-surface:not(.is-rendered) {
+  box-shadow: 0 0 5px #7affc1, 0 0 clamp(8px, 2vw, 18px) #19ee9199,
+    0 0 clamp(14px, 3.5vw, 42px) #00dc803d;
 }
 .project-video {
   position: absolute;
@@ -216,8 +220,8 @@ a:focus, button:focus { outline: none; }
   inset: 0;
   z-index: 3;
   border-radius: inherit;
-  box-shadow: inset 0 0 16px 8px var(--page),
-    inset 0 0 clamp(48px, 8vw, 130px) clamp(12px, 2vw, 32px) var(--page);
+  box-shadow: inset 0 0 3px 1px #edfff6, inset 0 0 12px #49ffa9,
+    inset 0 0 clamp(32px, 6vw, 96px) #00bc724d;
   pointer-events: none;
 }
 /* Keep real text and native controls accessible above their painted counterparts. */
