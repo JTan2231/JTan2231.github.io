@@ -271,23 +271,15 @@ import { loadChangelog } from './suwa-changelog.js';
  uniform vec3 u_base;
  float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  void main(){
-   // Leave room on the curved mesh for the glow outside the glass.
+   // The canvas alpha follows the glass so the exterior light follows its curvature.
    vec2 p=abs(v_uv*2.0-1.0)-vec2(.59,.58);
-   float sd=length(max(p,0.0))+min(max(p.x,p.y),0.0)-.40;
-   if(sd>=0.)discard;
-   float inside=-sd-.07;
-   // Convert the distance along the edge normal to CSS pixels on wide or tall screens.
-   float rim=0.;
-   if(inside<.16){
+   float sd=length(max(p,0.0))-.33;
+   if(sd>.01)discard;
+   float coverage=1.;
+   if(sd>-.01){
      vec2 halfSize=vec2(220.,187.)*u_density;
-     float pixels=inside/length(normalize(max(p,0.))/halfSize);
-     rim=1.-smoothstep(0.,4.,abs(pixels));
-     if(inside<0.){
-       float halo=exp(pixels/10.)*smoothstep(0.,.04,-sd);
-       gl_FragColor=vec4(mix(vec3(.17,1.,.62),vec3(.93,1.,.96),rim),
-                         mix(.64*halo,1.,rim));
-       return;
-     }
+     float pixels=sd/length(normalize(max(p,0.))/halfSize);
+     coverage=1.-smoothstep(-.9,.9,pixels);
    }
    float rollY=1.2-fract(u_time/u_period+.32)*1.4;
    // Tilt the light three degrees, independent of the screen's aspect ratio.
@@ -341,15 +333,11 @@ import { loadChangelog } from './suwa-changelog.js';
    c=mix(c,wornInk,inkMask*u_letterGrit);
    // Keep the rolling light on the glass without displacing or relighting the ink.
    c-=vec3((band*.040-trailing*.015)*(1.-inkMask));
-   float edge=pow(abs(v_uv.x-.5)*2.0,6.0)+pow(abs(v_uv.y-.5)*2.0,6.0);
-   c=mix(c,u_base*.98,clamp(edge,0.,1.)*(.08+.13*u_wear));
-   c=mix(vec3(.48,1.,.74),c,smoothstep(0.,.16,inside));
-   c=mix(c,vec3(.93,1.,.96),rim);
-   gl_FragColor=vec4(c,1.);
+   gl_FragColor=vec4(c*coverage,coverage);
  }`;
 
   function createRenderer() {
-    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: false, depth: false });
+    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
     // Safari can return a context whose drawing buffer could not be allocated.
     if (!gl || gl.isContextLost() || !textContext || !patchContext || textLayers.some(layer => !layer.context) ||
         gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;

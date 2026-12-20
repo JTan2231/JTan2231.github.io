@@ -41,8 +41,8 @@ body {
   user-select: none;
 }
 .screen-surface:not(.is-rendered) {
-  box-shadow: 0 0 5px #7affc1, 0 0 clamp(8px, 2vw, 18px) #19ee9199,
-    0 0 clamp(14px, 3.5vw, 42px) #00dc803d;
+  box-shadow: 0 0 min(1.2vw, 10px) #c6ffe075,
+    0 0 min(3vw, 36px) #98ffcc52, 0 0 min(6vw, 80px) #72efb22e;
 }
 .project-video {
   position: absolute;
@@ -195,7 +195,17 @@ a:focus, button:focus { outline: none; }
 .site[data-effects-paused="true"] .screen-surface::before,
 .site[data-effects-paused="true"] .screen-surface::after { animation-play-state: paused; }
 .screen-surface.is-rendered { border-radius: 0; background: transparent; overflow: visible; }
-.screen-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Let light spill beyond the silhouette without brightening the glass itself. */
+.screen-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px #c6ffe075)
+    drop-shadow(0 0 24px #98ffcc52)
+    drop-shadow(0 0 54px #72efb22e);
+}
 .screen-socials { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: calc(1 - var(--changelog)); }
 .screen-social {
   position: absolute;
@@ -211,17 +221,6 @@ a:focus, button:focus { outline: none; }
 .screen-social img {
   position: absolute;
   inset: -2px;
-  pointer-events: none;
-}
-.screen-shadow { display: none; }
-.screen-surface:not(.is-rendered) .screen-shadow {
-  display: block;
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border-radius: inherit;
-  box-shadow: inset 0 0 3px 1px #edfff6, inset 0 0 12px #49ffa9,
-    inset 0 0 clamp(32px, 6vw, 96px) #00bc724d;
   pointer-events: none;
 }
 /* Keep real text and native controls accessible above their painted counterparts. */
