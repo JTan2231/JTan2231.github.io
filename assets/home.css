@@ -6,7 +6,7 @@
   --muted: #666666;
   --intro: #555555;
   --trace: #bbbbbb;
-  --glass: #d2fbe5;
+  --glass: #e1fbed;
   --phosphor: #222222;
   --roll: #222222;
   --raster: #0000000d;
@@ -195,16 +195,16 @@ a:focus, button:focus { outline: none; }
 .site[data-effects-paused="true"] .screen-surface::before,
 .site[data-effects-paused="true"] .screen-surface::after { animation-play-state: paused; }
 .screen-surface.is-rendered { border-radius: 0; background: transparent; overflow: visible; }
-/* Let light spill beyond the silhouette without brightening the glass itself. */
+/* Include the page padding so the glow can fade beyond the curved mesh. */
 .screen-canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  left: -3vw;
+  top: min(-4vh, 50% - 50vh);
+  top: min(-4svh, 50% - 50svh);
+  width: calc(100% + 6vw);
+  height: max(100vh, 100% + 8vh);
+  height: max(100svh, 100% + 8svh);
   pointer-events: none;
-  filter: drop-shadow(0 0 6px #c6ffe075)
-    drop-shadow(0 0 24px #98ffcc52)
-    drop-shadow(0 0 54px #72efb22e);
 }
 .screen-socials { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: calc(1 - var(--changelog)); }
 .screen-social {

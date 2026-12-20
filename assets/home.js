@@ -248,13 +248,14 @@ import { loadChangelog } from './suwa-changelog.js';
     attribute vec2 a_position;
     attribute vec2 a_uv;
     uniform float u_bulge;
+    uniform vec2 u_screenScale;
     varying vec2 v_uv;
     void main() {
       float x = a_position.x;
       float y = a_position.y;
       float z = u_bulge * (2.0 - x*x - y*y);
       float distance = 3.7 - z;
-      gl_Position = vec4(x * 3.4, y * 3.4, distance * .1, distance);
+      gl_Position = vec4(a_position * 3.4 * u_screenScale, distance * .1, distance);
       v_uv = a_uv;
     }
   `;
@@ -271,15 +272,21 @@ import { loadChangelog } from './suwa-changelog.js';
  uniform vec3 u_base;
  float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  void main(){
-   // The canvas alpha follows the glass so the exterior light follows its curvature.
+   // Render the light directly on black. Safari can skip CSS filters on WebGL layers.
    vec2 p=abs(v_uv*2.0-1.0)-vec2(.59,.58);
    float sd=length(max(p,0.0))-.33;
-   if(sd>.01)discard;
    float coverage=1.;
+   vec3 glow=vec3(0.);
    if(sd>-.01){
      vec2 halfSize=vec2(220.,187.)*u_density;
      float pixels=sd/length(normalize(max(p,0.))/halfSize);
      coverage=1.-smoothstep(-.9,.9,pixels);
+     float d=max(0.,pixels);
+     glow=u_base*.31*exp(-d/6.)+vec3(.60,1.,.79)*.23*exp(-d/31.);
+     if(coverage<=0.){
+       gl_FragColor=vec4(glow,1.);
+       return;
+     }
    }
    float rollY=1.2-fract(u_time/u_period+.32)*1.4;
    // Tilt the light three degrees, independent of the screen's aspect ratio.
@@ -333,11 +340,11 @@ import { loadChangelog } from './suwa-changelog.js';
    c=mix(c,wornInk,inkMask*u_letterGrit);
    // Keep the rolling light on the glass without displacing or relighting the ink.
    c-=vec3((band*.040-trailing*.015)*(1.-inkMask));
-   gl_FragColor=vec4(c*coverage,coverage);
+   gl_FragColor=vec4(mix(glow,c,coverage),1.);
  }`;
 
   function createRenderer() {
-    const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+    const gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false });
     // Safari can return a context whose drawing buffer could not be allocated.
     if (!gl || gl.isContextLost() || !textContext || !patchContext || textLayers.some(layer => !layer.context) ||
         gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;
@@ -369,8 +376,9 @@ import { loadChangelog } from './suwa-changelog.js';
         positions.push(column / columns * 2 - 1, 1 - row / rows * 2);
         coordinates.push(column / columns, row / rows);
       }
-      for (let row = 0; row < rows; row++) {
-        for (let column = 0; column < columns; column++) {
+      // Extend the grid into the black surround without changing the screen projection.
+      for (let row = -6; row < rows + 6; row++) {
+        for (let column = -6; column < columns + 6; column++) {
           vertex(column, row); vertex(column + 1, row); vertex(column, row + 1);
           vertex(column + 1, row); vertex(column + 1, row + 1); vertex(column, row + 1);
         }
@@ -402,7 +410,7 @@ import { loadChangelog } from './suwa-changelog.js';
       const physicsTexture = createTexture('physics', 2);
       gl.activeTexture(gl.TEXTURE0);
       const uniforms = {};
-      for (const name of ['bulge', 'density', 'scan', 'time', 'roll', 'period', 'wear', 'base', 'letterGrit', 'videoScale', 'videoFade', 'physicsOpacity']) {
+      for (const name of ['bulge', 'screenScale', 'density', 'scan', 'time', 'roll', 'period', 'wear', 'base', 'letterGrit', 'videoScale', 'videoFade', 'physicsOpacity']) {
         uniforms[name] = gl.getUniformLocation(program, 'u_' + name);
       }
       const set = (name, value) => gl.uniform1f(uniforms[name], value);
@@ -426,15 +434,18 @@ import { loadChangelog } from './suwa-changelog.js';
         },
         resize(width, height) {
           // Bound the full-screen fragment work, including on large/high-DPI displays.
-          const ratio = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(maxRenderPixels / (width * height)));
-          const pixelWidth = Math.max(1, Math.floor(width * ratio));
-          const pixelHeight = Math.max(1, Math.floor(height * ratio));
+          const frameWidth = canvas.clientWidth;
+          const frameHeight = canvas.clientHeight;
+          const ratio = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(maxRenderPixels / (frameWidth * frameHeight)));
+          const pixelWidth = Math.max(1, Math.floor(frameWidth * ratio));
+          const pixelHeight = Math.max(1, Math.floor(frameHeight * ratio));
           if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
           if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
           if (gl.isContextLost() ||
               gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
           gl.viewport(0, 0, canvas.width, canvas.height);
           gl.useProgram(program);
+          gl.uniform2f(uniforms.screenScale, width / frameWidth, height / frameHeight);
           // Keep the scanlines and lettering wear at the same pixel scale.
           gl.uniform2f(uniforms.density, width / 440, height / 374);
           return true;
@@ -456,7 +467,7 @@ import { loadChangelog } from './suwa-changelog.js';
             uploadedVideoFrame = decodedFrame;
             uploadedVideoSource = video.currentSrc;
           }
-          gl.clearColor(0, 0, 0, 0);
+          gl.clearColor(0, 0, 0, 1);
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.useProgram(program);
           set('bulge', effects.curvature);
