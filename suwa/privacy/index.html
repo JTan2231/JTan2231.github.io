@@ -18,39 +18,65 @@
       </header>
       <main id="main">
         <h1>Privacy policy</h1>
-        <p class="meta">Effective October 18, 2026 · Last updated November 8, 2026</p>
+        <p class="meta">Effective October 18, 2026 · Last updated December 22, 2026</p>
         <p>This policy explains how Joseph Tan (the operator of Suwa, “we” or “us”) handles information when you use the Suwa iPhone and iPad app and these Suwa web pages. Contact <a href="mailto:j.tan2231@gmail.com">j.tan2231@gmail.com</a> with privacy questions or requests.</p>
         <nav class="contents" aria-label="On this page"><ul><li><a href="#collection">Information</a></li><li><a href="#ai">AI processing</a></li><li><a href="#providers">Service providers</a></li><li><a href="#retention">Retention and deletion</a></li><li><a href="#choices">Your choices</a></li></ul></nav>
         <section id="collection" aria-labelledby="collection-title">
           <h2 id="collection-title">Information we handle</h2>
           <ul>
-            <li><strong>Account and sign-in information.</strong> Sign in with Apple provides an Apple account identifier and may provide your name and email address, including a private relay address if you choose Hide My Email. Suwa creates its own account identifier and stores account dates, sign-in status, session records, and the protected Apple authorization information needed to manage sign-in and account deletion.</li>
-            <li><strong>Submitted study content.</strong> For Suwa Plus translation feedback, we store your submitted English translation, its associated daily challenge, submission dates and status, and generated scores and explanations, linked to your Suwa account.</li>
+            <li><strong>Account and sign-in information.</strong> Suwa requires Sign in with Apple. Apple supplies an account identifier and can supply your name and email address. You can use Apple's Hide My Email service. Suwa stores its own account identifier, learning language, account dates, session records and protected Apple authorization information for sign-in and account deletion.</li>
+            <li><strong>AI agreement.</strong> Suwa stores the version of the disclosure you accept and the date and time of acceptance with your account. This agreement applies across devices. Suwa clears the acceptance when you withdraw permission.</li>
+            <li><strong>Study records.</strong> Suwa saves daily challenge skips with your account. For daily challenge server submissions and Literature submissions, Suwa stores your English translation, the associated exercise, submission dates and status, scores and explanations with your account. Suwa saves Sentence Generator grades and your latest successful study report with your account.</li>
+            <li><p><strong>Temporary report data.</strong> After you agree, the app sends recent Japanese study data to Suwa for the next two Sunday reports. The data includes graded Sentence Generator exercises, your translations, dates, scores, language patterns, studied terms, vocabulary counts by category, quiz attempt totals and outcomes, progress history and estimates.</p><p>The app sends updates after you save study activity. It checks for updates when it becomes active. If you use more than one device, Suwa uses the most recent update from any one device before the Sunday cutoff. It adds graded Japanese daily challenge and Literature server submissions for the same period.</p></li>
             <li><strong>Subscription information.</strong> Apple provides transaction identifiers, product identifiers, subscription status, renewal and expiration information, and an account association token. We use these to verify access and process subscription updates. Suwa does not receive your full payment card details.</li>
             <li><strong>Support correspondence.</strong> If you email us, we receive your email address, message, and any attachments or other information you choose to include. We use that information to respond and resolve your request.</li>
             <li><strong>Operational information.</strong> Railway’s HTTP logs may include your IP address, User-Agent, request path, request ID, timestamp, HTTP status, and response timing. These logs and service-error records are used to operate, secure, and troubleshoot Suwa. Railway manages their retention under its provider practices; see <a href="https://docs.railway.com/observability/logs#log-retention">Railway’s logging documentation</a>. Submission-grading logs omit your attempted translation and feedback; diagnostics for shared daily answer keys may include the shared Japanese sentence and generated reference material.</li>
           </ul>
           <h3>Information kept on your device</h3>
-          <p>Free translation completions, vocabulary quiz answers and progress, and Notepad dictionary entries are stored locally on your device. Completing a free translation does not send that answer to Suwa’s grading service. If you upgrade and submit that answer for Plus feedback, it becomes a server submission as described above. Dictionary lookups send the selected Japanese lookup terms to Suwa’s server.</p>
+          <p>Suwa stores earlier free translation completions, drafts, vocabulary quiz answers, Practice schedules and Notepad entries on your device. If today's Japanese daily challenge is open when you agree, Suwa can submit your saved translation for grading. It then becomes a server submission. Earlier free translation completions stay on your device.</p>
+          <p>When you first enter Japanese study with an agreement, Suwa moves guest Practice records on this device to your account's local library.</p>
+          <p>Dictionary lookups send the selected Japanese terms to Suwa's server.</p>
           <p>Suwa stores its session credentials in Apple’s Keychain. Local study records are not a cloud synchronization or backup service.</p>
           <h3>Web demo</h3>
           <p>The web demo loads the shared Japanese sentence and its saved reference translation from Suwa’s backend. Your typed translation stays in your browser and is displayed on the current page after you submit. The browser saves only the completed challenge’s date and identifier. A new completion replaces this record. Clear the site data for joeytan.dev to remove it.</p>
         </section>
-        <section aria-labelledby="use-title"><h2 id="use-title">How we use information</h2><p>We use information to sign you in, provide daily study activities and translation feedback, save submitted results, verify subscriptions, respond to support and privacy requests, secure the service, and carry out account deletion. Suwa has no advertising or analytics SDKs and does not use your information for cross-app advertising tracking.</p></section>
+        <section aria-labelledby="use-title">
+          <h2 id="use-title">How we use information</h2>
+          <p>We use your information to sign you in, provide study activities, grade translations, prepare study reports and save results. We also use it to record your agreement, verify subscriptions, respond to support and privacy requests, secure the service and delete accounts.</p>
+          <p>Suwa has no advertising or analytics SDKs and does not use your information for cross-app advertising tracking.</p>
+        </section>
         <section id="ai" aria-labelledby="ai-title">
-          <h2 id="ai-title">AI processing by OpenAI</h2>
-          <p>When you submit a translation for Suwa Plus feedback, Suwa sends your attempted English translation, the Japanese source sentence, and the shared answer key to OpenAI’s API. The response supplies rubric scores, explanations, and a summary. Suwa also uses OpenAI to prepare shared reference material. AI output can contain errors.</p>
-          <p><strong>Your permission comes first.</strong> The <strong>Allow OpenAI feedback</strong> control starts off for each account on a device. Suwa asks you to enable it before uploading a translation for feedback. Permission also covers today’s saved translation when you gain Plus access and allow it to be submitted. You can turn permission off in <strong>Account → AI feedback</strong> to stop future uploads from that device. Turning it off does not recall requests already sent, stop processing already queued on the server, or delete previously saved feedback.</p>
-          <p>Suwa does not append your name, email address, Apple credentials, Suwa account identifier, or session token to grading requests. Anything you type into a translation can still be included, so avoid entering unrelated personal or sensitive information.</p>
-          <p>Requests disable saved API response storage. This does not eliminate all provider retention: OpenAI’s published API controls describe abuse-monitoring logs, caching, and other exceptions. Its default policy does not use API data for model training unless the API customer opts in. See <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI’s API data controls</a>.</p>
-          <p>You can use free daily activities without submitting an answer for AI grading.</p>
+          <h2 id="ai-title">AI processing by OpenAI (GPT) and Google (Gemini)</h2>
+          <p>Suwa selects one provider for each text task. Different tasks can use different providers. AI output can contain errors.</p>
+          <ul>
+            <li><strong>Shared study material.</strong> Suwa sends Japanese text and context to prepare reference translations, explanations and examples.</li>
+            <li><strong>Sentence generation.</strong> Suwa sends selected grammar tags or vocabulary to generate a Japanese sentence. It sends the generated sentence to prepare Practice cards.</li>
+            <li><strong>Translation feedback.</strong> For Japanese daily challenges, Literature and generated sentences, Suwa sends the Japanese text, your translation, the reference translation and relevant context, tags and examples. For Arabic daily challenges, Suwa sends the Arabic passage, preceding context and your English translation. The provider returns scores and explanations.</li>
+            <li><strong>Speech and illustrations.</strong> OpenAI receives Japanese text and readings to produce speech. This includes a generated sentence when you play its AI voice. OpenAI uses Japanese text, book titles and context to create illustrations.</li>
+          </ul>
+          <p>Suwa excludes your sign-in name, email, Apple credentials, Suwa account identifier and session token from AI requests. Suwa also excludes drafts, Notepad entries and individual quiz answers. A provider can receive anything you type in a translation you submit. Avoid entering sensitive information.</p>
+          <h3>Study reports</h3>
+          <p>At 00:00 UTC each Sunday, Suwa starts a weekly report for each account with the current agreement and recent Japanese study activity. This can happen while the app is closed. The report covers the previous 14 complete UTC days. Either provider can handle each request.</p>
+          <ol>
+            <li>Suwa sends Japanese sentences, your graded translations, dates, scores, language patterns and studied terms. It also sends quiz attempt totals and outcomes, vocabulary counts by category, progress history and estimates. The provider uses these details to describe your progress.</li>
+            <li>Suwa sends the report overviews and Japanese examples with their labels to select matching phrases to highlight. This request can go to a different provider.</li>
+          </ol>
+          <p>Both requests exclude individual quiz answers, free translation completions, drafts, notes and reference translations.</p>
+          <p>Open <strong>Study timeline</strong> to read your report. If generation fails, Suwa waits for you to select <strong>Retry</strong>. A retry uses the same study data for that week.</p>
+          <h3>How providers handle requests</h3>
+          <p><strong>OpenAI.</strong> Suwa turns off response storage for OpenAI text requests. OpenAI can still keep abuse monitoring logs and cache data. OpenAI does not use API data for model training unless the API customer opts in. See <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI's API data controls</a>.</p>
+          <p><strong>Google.</strong> Suwa uses the <a href="https://ai.google.dev/gemini-api/terms#data-use-paid">paid Gemini API</a>. Google does not use these prompts or responses to improve its products. Google logs them for a limited time to keep the service safe, enforce its policies and make required legal or regulatory disclosures.</p>
+          <h3>Your permission</h3>
+          <p>Sign in with Apple. Read the four parts of the AI disclosure. Select <strong>I Agree</strong> on the last page to authorize Suwa to send the study information above to OpenAI and Google for these purposes. Suwa requires this permission to give you access to the app. All study features are available without a subscription.</p>
+          <p>An earlier feedback choice on a device does not establish this agreement. Suwa requires your acceptance of this disclosure before the app can upload report data or Suwa can prepare a weekly report. Suwa asks again when the disclosure changes materially. If your app cannot display the current disclosure, install the latest version.</p>
         </section>
         <section id="providers" aria-labelledby="providers-title">
           <h2 id="providers-title">Services that process information</h2>
           <ul>
             <li><strong>Apple</strong> provides Sign in with Apple, App Store purchases, subscription management, and device security services. See <a href="https://www.apple.com/legal/privacy/">Apple’s privacy information</a>.</li>
             <li><strong>Railway</strong> hosts Suwa’s backend and database. Account records, submitted translations and feedback, and subscription records are processed there. See <a href="https://railway.com/legal/privacy">Railway’s privacy policy</a>.</li>
-            <li><strong>OpenAI</strong> processes the grading and reference-material requests described above.</li>
+            <li><strong>OpenAI</strong> processes the text requests described under <a href="/suwa/privacy/#ai">AI processing</a> and provides speech and illustrations.</li>
+            <li><strong>Google</strong> processes the text requests described under <a href="/suwa/privacy/#ai">AI processing</a> through the paid Gemini API.</li>
             <li><strong>GitHub Pages</strong> hosts these public web pages and processes website connection and request information. These Suwa pages contain no analytics scripts, advertising scripts, sign-in forms, or cookies set by Suwa. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub’s privacy statement</a>.</li>
             <li><strong>Email services</strong> process support correspondence when you contact us by email.</li>
           </ul>
@@ -58,21 +84,22 @@
         </section>
         <section id="retention" aria-labelledby="retention-title">
           <h2 id="retention-title">Retention and account deletion</h2>
-          <p>Account information and submitted translations are kept while your account exists. To start deletion, open <strong>Account → Delete account</strong> in Suwa and confirm. If you cannot access your account, contact support.</p>
-          <ul>
-            <li><strong>When deletion begins,</strong> Suwa invalidates sessions, disables account access, and clears your name and email address from the active account records.</li>
-            <li><strong>After Apple authorization is revoked,</strong> Suwa removes the account, Apple identity and authorization records, and submitted translations and feedback from its live database. If revocation is temporarily unavailable, the account stays inaccessible and the server retries cleanup.</li>
-            <li><strong>A security record remains temporarily:</strong> a hash of the Apple account identifier and revocation time is scheduled for removal after 30 days to prevent stale sign-in authorizations from recreating a deleted account.</li>
-            <li><strong>Subscription records remain after deletion:</strong> transaction identifiers, subscription state and dates, the account association token, and billing notification records are retained to process purchase updates and prevent purchases from being reassigned incorrectly. The link to the deleted account record is removed. These billing records currently have no automatic expiry.</li>
-          </ul>
-          <p>Deleting your Suwa account does not cancel an Apple subscription. Cancel separately in Apple’s subscription settings if you do not want renewal.</p>
+          <p>Suwa keeps your account information and submitted study records while your account exists. Suwa replaces your latest successful study report only when both requests for the new report succeed.</p>
+          <p>Suwa deletes the temporary data for each report when the report succeeds or the report week ends at 00:00 UTC the following Sunday. Withdrawing permission or deleting your account also clears temporary report data and stops pending report work.</p>
+          <p>To start deletion, open <strong>Account → Delete account</strong> and confirm. You can also use the Account menu on the disclosure screen. Suwa ends sessions and clears your name and email from active account records. After Apple revokes authorization, Suwa removes your account, agreement, Apple identity, authorization records, submissions, feedback and latest report from its live database. Suwa retries if revocation fails.</p>
+          <p>Suwa schedules removal of a hash of your Apple account identifier and the revocation time after 30 days. This record prevents stale authorizations from recreating your account. Suwa keeps billing records without the link to the deleted account. These records have no automatic expiration.</p>
+          <p>Account deletion does not cancel an Apple subscription. Manage the subscription separately through Apple. Backups, logs and AI requests already sent remain subject to the applicable provider retention rules.</p>
+          <p>If you cannot access your account, <a href="/suwa/support/">contact support</a>. Your account stays inaccessible during deletion.</p>
+          <p>Suwa keeps transaction identifiers, subscription state and dates, the account association token and billing notification records. These records help process purchase updates and prevent incorrect reassignment.</p>
           <p>Account deletion removes local saved translation attempts and vocabulary quiz records on the device making the request. Notepad entries are device-local and can be removed individually; account deletion does not erase every local note or records on other devices.</p>
           <p>Deletion from the live database does not guarantee immediate erasure from hosting backups, operational logs, email systems, or copies held by providers. Those systems follow their applicable retention practices. We do not promise a specific backup or log deletion deadline. Provider retention may also apply to AI requests already sent before deletion.</p>
           <p>We keep support correspondence needed to handle the request and related follow-up. Contact us if you want to request deletion of correspondence or other information.</p>
         </section>
         <section id="choices" aria-labelledby="choices-title">
           <h2 id="choices-title">Your choices and requests</h2>
-          <p>You can choose Apple’s Hide My Email option, use free study activities without AI grading, turn off <strong>Allow OpenAI feedback</strong> in Account, manage or cancel subscriptions through Apple, and delete your Suwa account in the app. You may also email <a href="mailto:j.tan2231@gmail.com?subject=Suwa%20privacy%20request">j.tan2231@gmail.com</a> to request access, correction, a copy, or deletion of personal information. We may verify ownership before acting and will handle requests subject to applicable requirements and permitted exceptions.</p>
+          <p>Open <strong>Account → AI disclosure</strong> to review the agreement and acceptance date. Select <strong>Withdraw permission</strong> to stop new AI processing of your study data. When the server confirms withdrawal, Suwa locks study access across devices. Suwa pauses queued grading until you agree again. Withdrawal cannot recall information already sent or erase saved results.</p>
+          <p>You can sign out, delete your account, read the privacy policy or contact support without accepting the agreement.</p>
+          <p>You can use Apple’s Hide My Email option. You can manage or cancel subscriptions through Apple. You may also email <a href="mailto:j.tan2231@gmail.com?subject=Suwa%20privacy%20request">j.tan2231@gmail.com</a> to request access, correction, a copy, or deletion of personal information. We may verify ownership before acting and will handle requests subject to applicable requirements and permitted exceptions.</p>
           <p>Parents and guardians with questions about a child’s information can use the same contact address.</p>
         </section>
         <section aria-labelledby="security-title"><h2 id="security-title">Security</h2><p>Suwa uses HTTPS for app-to-server communication, protected sign-in tokens, and device Keychain storage for session credentials. No method of transmission or storage is completely secure.</p></section>
