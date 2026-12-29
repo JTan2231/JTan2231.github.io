@@ -41,8 +41,8 @@ body {
   user-select: none;
 }
 .screen-surface:not(.is-rendered) {
-  box-shadow: 0 0 min(1.2vw, 10px) #c6ffe075,
-    0 0 min(3vw, 36px) #98ffcc52, 0 0 min(6vw, 80px) #72efb22e;
+  -webkit-mask: url("crt-fade.svg") center / 100% 100% no-repeat;
+  mask: url("crt-fade.svg") center / 100% 100% no-repeat;
 }
 .project-video {
   position: absolute;
@@ -247,8 +247,9 @@ a:focus, button:focus { outline: none; }
   .screen-content { padding-block: 4svh; }
 }
 @media (max-width: 520px) {
-  body { padding: 20px 12px; }
-  .screen-content { min-height: calc(100svh - 40px); padding: 48px 24px; }
+  /* Leave room for the fade outside the text without moving the controls. */
+  body { padding: 10px 6px; }
+  .screen-content { min-height: calc(100svh - 20px); padding: 58px 30px; }
   h1 { font-size: 22px; }
   .blurb { font-size: 14px; margin-bottom: 28px; }
   .project-trigger { grid-template-columns: 64px minmax(0, 1fr); gap: 14px; font-size: 14px; }

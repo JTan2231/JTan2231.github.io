@@ -277,12 +277,14 @@ import { loadChangelog } from './suwa-changelog.js';
    float sd=length(max(p,0.0))-.33;
    float coverage=1.;
    vec3 glow=vec3(0.);
-   if(sd>-.01){
+   if(sd>-.12){
      vec2 halfSize=vec2(220.,187.)*u_density;
      float pixels=sd/length(normalize(max(p,0.))/halfSize);
-     coverage=1.-smoothstep(-.9,.9,pixels);
-     float d=max(0.,pixels);
-     glow=u_base*.31*exp(-d/6.)+vec3(.60,1.,.79)*.23*exp(-d/31.);
+     // Feather the glass and green spill together. Anchor grain to the display.
+     float feather=min(36.,.1*min(halfSize.x,halfSize.y));
+     float edge=pixels/feather+.22*(hash(floor(gl_FragCoord.xy))-.5);
+     coverage=1.-smoothstep(-1.,1.,edge);
+     glow=vec3(.60,1.,.79)*.26*(1.-smoothstep(-1.,2.2,edge));
      if(coverage<=0.){
        gl_FragColor=vec4(glow,1.);
        return;

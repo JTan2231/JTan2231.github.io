@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 740" preserveAspectRatio="none">
+  <filter id="fade">
+    <feGaussianBlur stdDeviation="6 8" result="glass"/>
+    <!-- Dither only the transition. The center stays opaque and the surround clear. -->
+    <feTurbulence type="fractalNoise" baseFrequency=".8"/>
+    <feComposite in2="glass" operator="in"/>
+    <feComposite in2="glass" operator="over"/>
+  </filter>
+  <rect x="18" y="24" width="364" height="692" rx="60" ry="118" filter="url(#fade)"/>
+</svg>
